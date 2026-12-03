@@ -116,7 +116,7 @@ export function InputWorkspace({
               type="button"
               onClick={() => onChangeText('')}
               aria-label="Clear contract text"
-              className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-900"
+              className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-900"
             >
               <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
               Clear
@@ -129,7 +129,7 @@ export function InputWorkspace({
           value={rawText}
           onChange={(e) => onChangeText(e.target.value)}
           placeholder="Paste rental lease, employment bond, or internship offer clauses here..."
-          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-xs leading-relaxed text-slate-900 placeholder:text-slate-400 focus:border-emerald-700 focus:outline-hidden resize-y"
+          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-xs leading-relaxed text-slate-900 placeholder:text-slate-600 focus:border-emerald-700 focus:outline-hidden resize-y"
         />
       </div>
 
@@ -141,6 +141,7 @@ export function InputWorkspace({
           </label>
           <button
             type="button"
+            aria-label="Attach cropped clause photo"
             onClick={() => fileInputRef.current?.click()}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-md cursor-pointer transition-colors whitespace-nowrap shrink-0"
           >
@@ -180,13 +181,13 @@ export function InputWorkspace({
             />
             <div className="min-w-0 flex-1">
               <p className="text-xs font-medium text-slate-800">Clause image attached</p>
-              <p className="text-[11px] text-slate-500">Will be sent with masked text</p>
+              <p className="text-[11px] text-slate-600">Will be sent with masked text</p>
             </div>
             <button
               type="button"
               onClick={onRemoveImage}
               aria-label="Remove attached clause image"
-              className="p-1.5 text-slate-500 hover:text-red-700 rounded-md hover:bg-white transition-colors"
+              className="p-1.5 text-slate-600 hover:text-red-700 rounded-md hover:bg-white transition-colors"
             >
               <X className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -211,31 +212,31 @@ export function InputWorkspace({
 
         <div className="grid grid-cols-5 gap-1.5 text-center border border-slate-200 rounded-lg py-2 px-1 bg-slate-50/70">
           <div>
-            <div className="text-[11px] text-slate-500">Phone</div>
+            <div className="text-[11px] text-slate-600">Phone</div>
             <div className="text-xs font-mono font-semibold tabular-nums text-slate-900">
               {maskingResult.countsByType.PHONE}
             </div>
           </div>
           <div>
-            <div className="text-[11px] text-slate-500">PAN</div>
+            <div className="text-[11px] text-slate-600">PAN</div>
             <div className="text-xs font-mono font-semibold tabular-nums text-slate-900">
               {maskingResult.countsByType.PAN}
             </div>
           </div>
           <div>
-            <div className="text-[11px] text-slate-500">Aadhaar</div>
+            <div className="text-[11px] text-slate-600">Aadhaar</div>
             <div className="text-xs font-mono font-semibold tabular-nums text-slate-900">
               {maskingResult.countsByType.AADHAAR}
             </div>
           </div>
           <div>
-            <div className="text-[11px] text-slate-500">UPI</div>
+            <div className="text-[11px] text-slate-600">UPI</div>
             <div className="text-xs font-mono font-semibold tabular-nums text-slate-900">
               {maskingResult.countsByType.UPI}
             </div>
           </div>
           <div>
-            <div className="text-[11px] text-slate-500">Email</div>
+            <div className="text-[11px] text-slate-600">Email</div>
             <div className="text-xs font-mono font-semibold tabular-nums text-slate-900">
               {maskingResult.countsByType.EMAIL}
             </div>
@@ -250,9 +251,9 @@ export function InputWorkspace({
         >
           <span>Inspect Masked Payload Sent to Server</span>
           {showMaskedPayload ? (
-            <EyeOff className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
+            <EyeOff className="w-3.5 h-3.5 text-slate-600" aria-hidden="true" />
           ) : (
-            <Eye className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
+            <Eye className="w-3.5 h-3.5 text-slate-600" aria-hidden="true" />
           )}
         </button>
 
@@ -296,7 +297,7 @@ export function InputWorkspace({
         type="button"
         onClick={onRunAudit}
         disabled={!canSubmit}
-        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-bold text-white bg-emerald-800 hover:bg-emerald-900 disabled:bg-slate-300 disabled:text-slate-500 rounded-lg transition-colors cursor-pointer disabled:cursor-not-allowed"
+        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-bold text-white bg-emerald-800 hover:bg-emerald-900 disabled:bg-slate-200 disabled:text-slate-600 rounded-lg transition-colors cursor-pointer disabled:cursor-not-allowed"
       >
         {isAuditing ? (
           <>

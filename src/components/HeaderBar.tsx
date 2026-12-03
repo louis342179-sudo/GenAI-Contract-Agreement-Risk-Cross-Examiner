@@ -43,10 +43,10 @@ export function HeaderBar({ language, onLanguageChange, meta }: HeaderBarProps) 
                 <span>Offline Demo Mode</span>
               </>
             )}
-            <span className="text-slate-300" aria-hidden="true">
+            <span className="text-slate-400" aria-hidden="true">
               ·
             </span>
-            <span className="text-slate-500 font-mono tabular-nums">
+            <span className="text-slate-600 font-mono tabular-nums">
               {meta.latencyMs}ms · {meta.cacheStatus}
             </span>
           </div>

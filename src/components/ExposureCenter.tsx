@@ -135,7 +135,7 @@ export function ExposureCenter({
             >
               {exposure.riskScore}
             </span>
-            <span className="text-xs font-mono text-slate-500"> / 100</span>
+            <span className="text-xs font-mono text-slate-600"> / 100</span>
           </div>
         </div>
 
@@ -251,6 +251,7 @@ export function ExposureCenter({
           <button
             type="button"
             onClick={onResetSliders}
+            aria-label="Reset sliders to fair baseline"
             className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-800 hover:text-emerald-950"
           >
             <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
@@ -410,9 +411,9 @@ export function ExposureCenter({
         >
           <span>Verify Extracted Numbers (AI Estimate — For Guidance Only)</span>
           {showVerifyParams ? (
-            <ChevronUp className="w-4 h-4 text-slate-500" aria-hidden="true" />
+            <ChevronUp className="w-4 h-4 text-slate-600" aria-hidden="true" />
           ) : (
-            <ChevronDown className="w-4 h-4 text-slate-500" aria-hidden="true" />
+            <ChevronDown className="w-4 h-4 text-slate-600" aria-hidden="true" />
           )}
         </button>
 

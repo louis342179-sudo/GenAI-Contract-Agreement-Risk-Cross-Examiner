@@ -265,7 +265,7 @@ export function AuditActionPanel({
                       <SevIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                       {sev.label}
                     </span>
-                    <span className="font-mono text-[11px] text-slate-500">{clause.ruleId}</span>
+                    <span className="font-mono text-[11px] text-slate-600">{clause.ruleId}</span>
                   </div>
 
                   <blockquote className="text-xs italic text-slate-700 bg-slate-50 border border-slate-200 rounded px-2.5 py-2">
@@ -315,7 +315,7 @@ export function AuditActionPanel({
           <h3 className="text-xs font-bold text-slate-900">
             {isHi ? 'कदम-दर-कदम कार्य सूची' : 'Step-by-Step Action Checklist'}
           </h3>
-          <span className="text-xs font-mono tabular-nums text-slate-500">
+          <span className="text-xs font-mono tabular-nums text-slate-600">
             {completedCount}/{checklistItems.length}
           </span>
         </div>
@@ -329,7 +329,7 @@ export function AuditActionPanel({
                   onChange={() => toggleStep(index)}
                   className="mt-0.5 w-4 h-4 rounded border-slate-300 text-emerald-800 shrink-0"
                 />
-                <span className={checkedSteps[index] ? 'line-through text-slate-400' : ''}>
+                <span className={checkedSteps[index] ? 'line-through text-slate-600' : ''}>
                   {step}
                 </span>
               </label>
@@ -348,9 +348,9 @@ export function AuditActionPanel({
         >
           <span>How AI Decided & Safety Check</span>
           {showAiTrace ? (
-            <ChevronUp className="w-4 h-4 text-slate-500" aria-hidden="true" />
+            <ChevronUp className="w-4 h-4 text-slate-600" aria-hidden="true" />
           ) : (
-            <ChevronDown className="w-4 h-4 text-slate-500" aria-hidden="true" />
+            <ChevronDown className="w-4 h-4 text-slate-600" aria-hidden="true" />
           )}
         </button>
 
@@ -358,21 +358,21 @@ export function AuditActionPanel({
           <div className="mt-2.5 p-3 rounded-lg border border-slate-200 bg-slate-50/70 flex flex-col gap-3 text-xs">
             <div className="grid grid-cols-2 gap-2 font-mono text-[11px]">
               <div>
-                <span className="text-slate-500 block">Latency</span>
+                <span className="text-slate-600 block">Latency</span>
                 <span className="font-semibold tabular-nums text-slate-900">
                   {meta.latencyMs} ms
                 </span>
               </div>
               <div>
-                <span className="text-slate-500 block">Cache Status</span>
+                <span className="text-slate-600 block">Cache Status</span>
                 <span className="font-semibold text-slate-900">{meta.cacheStatus}</span>
               </div>
               <div>
-                <span className="text-slate-500 block">Engine / Mode</span>
+                <span className="text-slate-600 block">Engine / Mode</span>
                 <span className="font-semibold text-slate-900">{meta.modelUsed}</span>
               </div>
               <div>
-                <span className="text-slate-500 block">Masked PII</span>
+                <span className="text-slate-600 block">Masked PII</span>
                 <span className="font-semibold tabular-nums text-slate-900">
                   {maskingResult.redactionCount} items
                 </span>
