@@ -41,7 +41,7 @@ describe('auditCache & Zod schema contracts', () => {
       mode: 'live',
       latencyMs: 240,
       cacheStatus: 'MISS',
-      modelUsed: 'gemini-4-hydrogen',
+      modelUsed: 'gemini-3.5-flash-lite',
     });
 
     const hit = getCachedAudit(hashB);

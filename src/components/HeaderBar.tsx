@@ -1,4 +1,4 @@
-import { Loader2, ShieldCheck, WifiOff, Scale } from 'lucide-react';
+import { Loader2, ShieldCheck, WifiOff, Scale, Sparkles } from 'lucide-react';
 import type { AuditMeta, LanguageCode } from '../types/contract.ts';
 
 interface HeaderBarProps {
@@ -6,9 +6,16 @@ interface HeaderBarProps {
   onLanguageChange: (lang: LanguageCode) => void;
   meta: AuditMeta;
   isAuditing?: boolean;
+  fallbackActive?: boolean;
 }
 
-export function HeaderBar({ language, onLanguageChange, meta, isAuditing = false }: HeaderBarProps) {
+export function HeaderBar({
+  language,
+  onLanguageChange,
+  meta,
+  isAuditing = false,
+  fallbackActive = false,
+}: HeaderBarProps) {
   const isLive = meta.mode === 'live';
   const isHi = language === 'hi';
 
@@ -20,7 +27,7 @@ export function HeaderBar({ language, onLanguageChange, meta, isAuditing = false
             <Scale className="w-5 h-5" aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <h1 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 whitespace-nowrap">
+            <h1 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 leading-tight">
               {isHi ? 'क्लॉज़शील्ड इंडिया (ClauseShield)' : 'ClauseShield India'}
             </h1>
             <p className="text-xs text-slate-600 leading-snug">
@@ -46,10 +53,15 @@ export function HeaderBar({ language, onLanguageChange, meta, isAuditing = false
                 <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
                 <span>{isHi ? 'लाइव जेमिनी AI (Live Gemini AI)' : 'Live Gemini AI'}</span>
               </span>
-            ) : (
+            ) : fallbackActive ? (
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-50 border border-amber-200 text-amber-900 font-semibold">
                 <WifiOff className="w-4 h-4 text-amber-800 shrink-0" aria-hidden="true" />
                 <span>{isHi ? 'ऑफ़लाइन डेमो फ़ॉलबैक' : 'Demo Fallback Active'}</span>
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 border border-slate-200 text-slate-800 font-semibold">
+                <Sparkles className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
+                <span>{isHi ? 'त्वरित पूर्वावलोकन · AI तैयार' : 'Instant Preview · Gemini Ready'}</span>
               </span>
             )}
             <span className="text-slate-600" aria-hidden="true">

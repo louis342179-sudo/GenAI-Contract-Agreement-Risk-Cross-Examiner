@@ -40,6 +40,8 @@ export function ExposureCenter({
 }: ExposureCenterProps) {
   const [showVerifyParams, setShowVerifyParams] = useState(false);
   const isHi = language === 'hi';
+  const maxExitMonths = Math.max(12, params.lockInMonths, params.leaseTermMonths);
+  const showBondCapSlider = contractType !== 'rental_lease' || params.bondPenaltyINR > 0;
 
   const chartMax = Math.max(exposure.worstCaseExposureINR, exposure.negotiatedExposureINR, 1000);
   const svgBarMaxWidth = 360;
@@ -319,9 +321,9 @@ export function ExposureCenter({
               id="slider-exit-month"
               type="range"
               min={1}
-              max={12}
+              max={maxExitMonths}
               step={1}
-              value={sliders.simulatedExitMonth}
+              value={Math.min(sliders.simulatedExitMonth, maxExitMonths)}
               aria-label={isHi ? 'अनुमानित बाहर निकलने का माह' : 'Simulated Exit Month'}
               onChange={(e) =>
                 onChangeSliders({ ...sliders, simulatedExitMonth: Number(e.target.value) })
@@ -355,30 +357,32 @@ export function ExposureCenter({
             />
           </div>
 
-          {/* Target Bond Cap */}
-          <div>
-            <div className="flex justify-between text-xs mb-1">
-              <label htmlFor="slider-bond-cap" className="font-medium text-slate-700">
-                {isHi ? 'लक्ष्य बॉन्ड सीमा (₹)' : 'Target Bond Cap (₹)'}
-              </label>
-              <span className="font-mono font-semibold tabular-nums text-slate-900">
-                {formatINR(sliders.targetBondCapINR)}
-              </span>
+          {/* Target Bond Cap (hidden on rental leases when bond penalty is ₹0) */}
+          {showBondCapSlider && (
+            <div>
+              <div className="flex justify-between text-xs mb-1">
+                <label htmlFor="slider-bond-cap" className="font-medium text-slate-700">
+                  {isHi ? 'लक्ष्य बॉन्ड सीमा (₹)' : 'Target Bond Cap (₹)'}
+                </label>
+                <span className="font-mono font-semibold tabular-nums text-slate-900">
+                  {formatINR(sliders.targetBondCapINR)}
+                </span>
+              </div>
+              <input
+                id="slider-bond-cap"
+                type="range"
+                min={0}
+                max={Math.max(200000, params.bondPenaltyINR)}
+                step={5000}
+                value={sliders.targetBondCapINR}
+                aria-label={isHi ? 'लक्ष्य बॉन्ड सीमा रुपये में' : 'Target Bond Cap in Rupees'}
+                onChange={(e) =>
+                  onChangeSliders({ ...sliders, targetBondCapINR: Number(e.target.value) })
+                }
+                className="w-full cursor-pointer"
+              />
             </div>
-            <input
-              id="slider-bond-cap"
-              type="range"
-              min={0}
-              max={Math.max(200000, params.bondPenaltyINR)}
-              step={5000}
-              value={sliders.targetBondCapINR}
-              aria-label={isHi ? 'लक्ष्य बॉन्ड सीमा रुपये में' : 'Target Bond Cap in Rupees'}
-              onChange={(e) =>
-                onChangeSliders({ ...sliders, targetBondCapINR: Number(e.target.value) })
-              }
-              className="w-full cursor-pointer"
-            />
-          </div>
+          )}
 
           {/* Target Lock-in & Notice Days */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

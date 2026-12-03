@@ -82,10 +82,10 @@ Tenant: Ananya Verma (Aadhaar: 4521 8832 1094, Email: ananya.v@example.com)
           id: 'lease-painting',
           quote:
             "Landlord will automatically deduct 1 month's rent (₹25,000) flatly towards painting and cleaning regardless of actual flat condition.",
-          ruleId: 'CODE_ON_WAGES_2019',
+          ruleId: 'GENERAL_FAIRNESS',
           severity: 'medium',
           reasonEn:
-            'Flat automatic deductions ignore actual wear-and-tear and allow arbitrary forfeiture of ₹25,000 even if the flat is returned spotless.',
+            'Flat automatic deductions ignore actual wear-and-tear and allow arbitrary forfeiture of ₹25,000 from your security deposit even if the flat is returned spotless.',
           reasonHi:
             'फ्लैट की वास्तविक स्थिति देखे बिना अपने-आप 1 महीने का किराया (₹25,000) काटना मनमानी कटौती है, भले ही घर साफ-सुथरा लौटाया जाए।',
           counterProposalEn:
@@ -407,7 +407,7 @@ export function buildOfflineFallbackResponse(
         'फिक्स्ड पेनल्टी की जगह केवल वास्तविक प्रमाणित ट्रेनिंग खर्च की आनुपातिक वसूली रखें।',
     });
   }
-  if (hasWageWithholding || arbitraryDeductionINR > 0) {
+  if (hasWageWithholding || (!isLease && arbitraryDeductionINR > 0)) {
     flaggedClauses.push({
       id: 'offline-wages',
       quote: 'Clause permitting salary withholding or automatic flat deduction.',
@@ -421,6 +421,22 @@ export function buildOfflineFallbackResponse(
         'Ensure full settlement of earned pay and restrict deductions strictly to documented actual costs.',
       counterProposalHi:
         'कमाई गई सैलरी का पूरा भुगतान सुनिश्चित करें और कटौती केवल वास्तविक प्रमाणित खर्च तक सीमित रखें।',
+    });
+  }
+  if (isLease && arbitraryDeductionINR > 0) {
+    flaggedClauses.push({
+      id: 'offline-lease-deduction',
+      quote: `Automatic exit deduction of ₹${arbitraryDeductionINR.toLocaleString('en-IN')} regardless of flat condition.`,
+      ruleId: 'GENERAL_FAIRNESS',
+      severity: 'medium',
+      reasonEn:
+        'Flat automatic painting or cleaning cuts ignore normal wear-and-tear and reduce your refundable security deposit.',
+      reasonHi:
+        'फ्लैट की वास्तविक स्थिति देखे बिना तय पेंटिंग या सफाई कटौती सामान्य टूट-फूट को अनदेखा करती है और डिपॉजिट कम करती है।',
+      counterProposalEn:
+        'Restrict exit deductions strictly to actual documented repair bills beyond normal wear-and-tear.',
+      counterProposalHi:
+        'निकासी के समय कटौती को केवल सामान्य टूट-फूट छोड़कर वास्तविक बिल खर्च तक सीमित रखें।',
     });
   }
   if (isLease && depositMonths > 2) {

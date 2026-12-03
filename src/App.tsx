@@ -57,13 +57,14 @@ export default function App() {
     cacheStatus: 'LOCAL',
     modelUsed: 'Deterministic Local Engine',
   });
-  const [isAuditing, setIsAuditing] = useState(true);
+  const [isAuditing, setIsAuditing] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
   const [geminiKeyMissing, setGeminiKeyMissing] = useState(false);
   const [fallbackActive, setFallbackActive] = useState(false);
 
   const auditSeqRef = useRef(0);
   const healthGeminiRef = useRef<boolean | null>(null);
+  const textDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -84,15 +85,12 @@ export default function App() {
         // Ignore network errors during static offline usage
       });
 
-    void executeAudit({
-      textToMask: INITIAL_PRESET.rawText,
-      preset: INITIAL_PRESET,
-    });
-
     return () => {
       active = false;
+      if (textDebounceRef.current) {
+        clearTimeout(textDebounceRef.current);
+      }
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const maskingResult = useMemo(() => maskIndianPii(rawText), [rawText]);
@@ -146,22 +144,32 @@ export default function App() {
         return;
       }
 
-      const [fetchOutcome] = await Promise.allSettled([
-        fetch('/api/audit', {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 10_000);
+      let response: Response | null = null;
+      let fetchError: unknown = null;
+
+      try {
+        response = await fetch('/api/audit', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
           body: JSON.stringify({
             maskedText: localMask.maskedText,
             imageBase64: options.imgBase64,
             imageMimeType: options.imgMime,
           }),
-        }),
-      ]);
+        });
+      } catch (err) {
+        fetchError = err;
+      } finally {
+        clearTimeout(timeoutId);
+      }
 
       if (auditSeqRef.current !== seqId) return;
 
-      if (fetchOutcome.status === 'fulfilled' && fetchOutcome.value.ok) {
-        const json = (await fetchOutcome.value.json()) as AuditApiResult;
+      if (response && response.ok) {
+        const json = (await response.json()) as AuditApiResult;
         const parsed = AuditAIResponseSchema.safeParse(json.audit);
         if (parsed.success) {
           setGeminiKeyMissing(false);
@@ -183,9 +191,9 @@ export default function App() {
         healthGeminiRef.current === true
           ? 'Live Gemini audit failed. Using local deterministic audit mode.'
           : 'Live Gemini audit unavailable. Using local deterministic audit mode.';
-      if (fetchOutcome.status === 'fulfilled') {
+      if (response) {
         try {
-          const errBody = (await fetchOutcome.value.json()) as {
+          const errBody = (await response.json()) as {
             errorCode?: string;
             message?: string;
             details?: string;
@@ -201,13 +209,16 @@ export default function App() {
         } catch {
           // Ignore non-JSON error body
         }
-      } else if (fetchOutcome.status === 'rejected') {
-        const reasonMsg =
-          fetchOutcome.reason instanceof Error
-            ? fetchOutcome.reason.message
-            : String(fetchOutcome.reason ?? '');
-        if (reasonMsg) {
-          fallbackMessage = `Unable to reach /api/audit (${reasonMsg}). Using local deterministic audit mode.`;
+      } else if (fetchError) {
+        if (fetchError instanceof Error && fetchError.name === 'AbortError') {
+          fallbackMessage =
+            'Live Gemini audit timed out after 10s. Using local deterministic audit mode.';
+        } else {
+          const reasonMsg =
+            fetchError instanceof Error ? fetchError.message : String(fetchError);
+          if (reasonMsg) {
+            fallbackMessage = `Unable to reach /api/audit (${reasonMsg}). Using local deterministic audit mode.`;
+          }
         }
       }
 
@@ -245,6 +256,10 @@ export default function App() {
   };
 
   const handleSelectPreset = (preset: PresetContract) => {
+    if (textDebounceRef.current) {
+      clearTimeout(textDebounceRef.current);
+      textDebounceRef.current = null;
+    }
     setActivePresetId(preset.id);
     setRawText(preset.rawText);
     setAudit(preset.fallbackAudit);
@@ -262,9 +277,25 @@ export default function App() {
 
   const handleChangeText = (nextText: string) => {
     setRawText(nextText);
-    const matchingPreset = PRESET_CONTRACTS.find((p) => p.rawText === nextText);
+    const matchingPreset = PRESET_CONTRACTS.find((p) => p.rawText === nextText) ?? null;
     setActivePresetId(matchingPreset ? matchingPreset.id : null);
     setApiError(null);
+
+    if (textDebounceRef.current) {
+      clearTimeout(textDebounceRef.current);
+      textDebounceRef.current = null;
+    }
+
+    if (nextText.trim().length > 0 || imageBase64) {
+      textDebounceRef.current = setTimeout(() => {
+        void executeAudit({
+          textToMask: nextText,
+          imgBase64: imageBase64,
+          imgMime: imageMimeType,
+          preset: matchingPreset,
+        });
+      }, 1200);
+    }
   };
 
   const handleUploadImage = (file: File) => {
@@ -278,6 +309,7 @@ export default function App() {
       return;
     }
 
+    const mimeType = file.type as 'image/png' | 'image/jpeg' | 'image/webp';
     const reader = new FileReader();
     reader.onload = () => {
       const dataUrl = typeof reader.result === 'string' ? reader.result : '';
@@ -286,9 +318,22 @@ export default function App() {
         setImageError('Could not read selected image file.');
         return;
       }
+      const nextBase64 = dataUrl.slice(commaIdx + 1);
       setImagePreviewUrl(dataUrl);
-      setImageBase64(dataUrl.slice(commaIdx + 1));
-      setImageMimeType(file.type as 'image/png' | 'image/jpeg' | 'image/webp');
+      setImageBase64(nextBase64);
+      setImageMimeType(mimeType);
+
+      if (textDebounceRef.current) {
+        clearTimeout(textDebounceRef.current);
+        textDebounceRef.current = null;
+      }
+      const matchedPreset = PRESET_CONTRACTS.find((p) => p.id === activePresetId) ?? null;
+      void executeAudit({
+        textToMask: rawText,
+        imgBase64: nextBase64,
+        imgMime: mimeType,
+        preset: matchedPreset,
+      });
     };
     reader.onerror = () => {
       setImageError('Failed to read image file.');
@@ -308,6 +353,10 @@ export default function App() {
   };
 
   const handleRunAudit = () => {
+    if (textDebounceRef.current) {
+      clearTimeout(textDebounceRef.current);
+      textDebounceRef.current = null;
+    }
     const matchedPreset = PRESET_CONTRACTS.find((p) => p.id === activePresetId) ?? null;
     void executeAudit({
       textToMask: rawText,
@@ -327,6 +376,7 @@ export default function App() {
         onLanguageChange={setLanguage}
         meta={meta}
         isAuditing={isAuditing}
+        fallbackActive={fallbackActive || geminiKeyMissing}
       />
 
       {/* Explicit missing key / fallback warning banner */}

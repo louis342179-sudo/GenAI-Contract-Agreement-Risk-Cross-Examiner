@@ -20,6 +20,7 @@ describe('statutoryRules — Indian statutory rule mapper', () => {
     const rules = evaluateStatutoryRules('employment_bond', {
       ...BASE_PARAMS,
       bondPenaltyINR: 200000,
+      arbitraryDeductionINR: 5000,
       hasPostExitNonCompete: true,
       hasWageWithholding: true,
     });
@@ -31,7 +32,7 @@ describe('statutoryRules — Indian statutory rule mapper', () => {
     ]);
   });
 
-  it('flags MODEL_TENANCY_2021 and REG_ACT_SEC_17 for unregistered >12-month leases with high deposit', () => {
+  it('flags MODEL_TENANCY_2021 and REG_ACT_SEC_17 (never CODE_ON_WAGES_2019) for rental leases with flat painting cuts', () => {
     const rules = evaluateStatutoryRules('rental_lease', {
       ...BASE_PARAMS,
       depositMonths: 10,
@@ -40,11 +41,16 @@ describe('statutoryRules — Indian statutory rule mapper', () => {
       isRegistered: false,
     });
 
-    expect(rules.map((r) => r.ruleId)).toEqual([
-      'CODE_ON_WAGES_2019',
-      'MODEL_TENANCY_2021',
-      'REG_ACT_SEC_17',
-    ]);
+    const ruleIds = rules.map((r) => r.ruleId);
+    expect(ruleIds).toEqual(['MODEL_TENANCY_2021', 'REG_ACT_SEC_17']);
+    expect(ruleIds).not.toContain('CODE_ON_WAGES_2019');
+
+    const deductionOnlyLease = evaluateStatutoryRules('rental_lease', {
+      ...BASE_PARAMS,
+      depositMonths: 2,
+      arbitraryDeductionINR: 25000,
+    });
+    expect(deductionOnlyLease.map((r) => r.ruleId)).toEqual(['MODEL_TENANCY_2021']);
   });
 
   it('returns zero statutory warnings for fair internship terms', () => {

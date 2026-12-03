@@ -183,7 +183,7 @@ export function AuditActionPanel({
             3. {isHi ? 'कानूनी संदर्भ, कार्य योजना और निर्यात' : 'Audit Findings, Action Plan & Export'}
           </h2>
           <span className="inline-block mt-1 text-[11px] font-medium text-slate-700 bg-slate-100 border border-slate-200 rounded px-2 py-0.5">
-            AI Estimate — For Guidance Only
+            {isHi ? 'AI अनुमान — केवल मार्गदर्शन के लिए' : 'AI Estimate — For Guidance Only'}
           </span>
         </div>
       </div>

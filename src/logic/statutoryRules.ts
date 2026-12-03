@@ -36,9 +36,9 @@ export const STATUTORY_RULE_CATALOG: Record<
     actNameEn: 'Model Tenancy Act, 2021',
     actNameHi: 'मॉडल टेनेंसी एक्ट, 2021',
     summaryEn:
-      "Recommends capping residential security deposits at 2 months' rent (subject to state-level adoption and state rent laws).",
+      "Recommends capping residential security deposits at 2 months' rent and limiting exit deductions to actual documented repairs beyond normal wear-and-tear (subject to state-level adoption and state rent laws).",
     summaryHi:
-      'आवासीय किराये में सिक्योरिटी डिपॉजिट को अधिकतम 2 महीने के किराये तक सीमित रखने की सिफारिश करता है (राज्य के कानूनों के अधीन)।',
+      'आवासीय किराये में सिक्योरिटी डिपॉजिट को अधिकतम 2 महीने के किराये तक सीमित रखने और निकासी कटौती को सामान्य टूट-फूट छोड़कर केवल वास्तविक मरम्मत खर्च तक रखने की सिफारिश करता है (राज्य कानूनों के अधीन)।',
   },
   REG_ACT_SEC_17: {
     ruleId: 'REG_ACT_SEC_17',
@@ -63,10 +63,16 @@ export function evaluateStatutoryRules(
   if (params.bondPenaltyINR > 0) {
     triggered.push(STATUTORY_RULE_CATALOG.SEC_74_ICA);
   }
-  if (params.hasWageWithholding || params.arbitraryDeductionINR > 0) {
+  if (
+    params.hasWageWithholding ||
+    (contractType !== 'rental_lease' && params.arbitraryDeductionINR > 0)
+  ) {
     triggered.push(STATUTORY_RULE_CATALOG.CODE_ON_WAGES_2019);
   }
-  if (contractType === 'rental_lease' && params.depositMonths > 2) {
+  if (
+    contractType === 'rental_lease' &&
+    (params.depositMonths > 2 || params.arbitraryDeductionINR > 0)
+  ) {
     triggered.push(STATUTORY_RULE_CATALOG.MODEL_TENANCY_2021);
   }
   if (contractType === 'rental_lease' && params.leaseTermMonths > 12 && !params.isRegistered) {

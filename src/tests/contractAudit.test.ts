@@ -167,7 +167,7 @@ Monthly rent is ₹25,000 and bond penalty is ₹2,00,000 or Rs. 15,000.`;
       mode: 'live',
       latencyMs: 320,
       cacheStatus: 'MISS',
-      modelUsed: 'gemini-4-hydrogen',
+      modelUsed: 'gemini-3.5-flash-lite',
     });
 
     const hit = getCachedAudit(hashB);

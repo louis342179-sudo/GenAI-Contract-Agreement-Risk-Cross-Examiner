@@ -16,9 +16,9 @@ Students, interns, freshers, and renters in India routinely face opaque contract
   - `statutoryRules.ts`: Deterministic mapper for Indian statutory context (Indian Contract Act Sec 27 & Sec 74, Code on Wages 2019, Model Tenancy Act 2021, Registration Act 1908 Sec 17(1)(d)).
   - `auditCache.ts`: Deterministic client-side SHA-256 memoization (`sessionStorage` + in-memory cache) so identical masked contract audits return instantaneously across serverless cold starts.
 - **Server-Side AI Handler (`api/audit.ts`, `api/health.ts` & `server.ts`)**:
-  - Uses `@google/genai` (`gemini-4-hydrogen`) exclusively on the server side via `process.env.GEMINI_API_KEY`.
-  - Enforces Gemini structured JSON (`responseSchema`) + Zod validation (`AuditAIResponseSchema`).
-  - Includes `Cache-Control: private, no-store` on `/api/audit`, automatic `[2s, 5s]` retry on HTTP 429/503, and a visible `"Live Gemini Key Missing — Demo Fallback Active"` warning banner when `GEMINI_API_KEY` is absent.
+  - Uses `@google/genai` (`gemini-3.5-flash-lite` with automatic 404 fallback) exclusively on the server side via `process.env.GEMINI_API_KEY`.
+  - Enforces Gemini structured JSON (`responseSchema` with strict `enum` constraints) + Zod validation (`AuditAIResponseSchema`).
+  - Includes `Cache-Control: private, no-store` on `/api/audit`, per-IP rate limiting, bounded `1.5s` retry on HTTP 429/503, and a visible `"Live Gemini Key Missing — Demo Fallback Active"` warning banner when `GEMINI_API_KEY` is absent.
 - **3-Zone Workspace (`src/components/`)**:
   - `InputWorkspace.tsx`: 3 one-click sample presets, text input, optional cropped clause photo upload (<= 2 MB), and live Zero-Leak Privacy Shield payload inspector.
   - `ExposureCenter.tsx`: Risk Score readout, `>= 85` alert banner, interactive inline SVG stacked bar comparison chart, live What-If negotiation sliders, and manual AI parameter verification controls.
@@ -33,13 +33,13 @@ Students, interns, freshers, and renters in India routinely face opaque contract
 
 ## Testing
 
-Run the offline Vitest suite (`vitest.config.ts`, `src/logic/*.test.ts`, and `src/tests/contractAudit.test.ts` — requires zero API keys):
+Run the offline Vitest suite (`vitest.config.ts`, `src/logic/*.test.ts`, and `src/tests/*.test.{ts,tsx}` — requires zero API keys):
 
 ```bash
 npm test
 ```
 
-GitHub Actions CI (`.github/workflows/test.yml`) runs `npm ci`, `npm run lint`, `npm test`, and `npm run build` on every push and pull request.
+GitHub Actions CI (`.github/workflows/test.yml`) runs `npm install`, `npm run lint`, `npm test`, and `npm run build` on every push and pull request.
 
 ## Local Development & Vercel Deployment
 

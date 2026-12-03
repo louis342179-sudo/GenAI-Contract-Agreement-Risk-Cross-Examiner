@@ -76,9 +76,12 @@ const MODEL_CANDIDATES = [
   'gemini-3.5-flash-lite',
   'gemini-3.8-flash',
   'gemini-3-flash-preview',
+  'gemini-2.5-flash',
 ] as const;
 const CACHE_TTL_MS = 60_000;
-const RETRY_DELAYS_MS = [2000, 5000];
+const RETRY_DELAYS_MS = [1500];
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const RATE_LIMIT_MAX_REQUESTS = 25;
 
 interface CacheEntry {
   expiresAt: number;
@@ -87,6 +90,37 @@ interface CacheEntry {
 }
 
 const memoryCache = new Map<string, CacheEntry>();
+const ipRateBuckets = new Map<string, number[]>();
+
+function getClientIp(req: Request): string {
+  const forwarded = req.headers['x-forwarded-for'];
+  if (typeof forwarded === 'string' && forwarded.trim()) {
+    return forwarded.split(',')[0].trim();
+  }
+  if (Array.isArray(forwarded) && forwarded.length > 0) {
+    return forwarded[0].trim();
+  }
+  return req.ip || req.socket?.remoteAddress || 'unknown';
+}
+
+function isRateLimited(ip: string, now: number): boolean {
+  const cutoff = now - RATE_LIMIT_WINDOW_MS;
+  for (const [key, timestamps] of ipRateBuckets.entries()) {
+    const recent = timestamps.filter((t) => t > cutoff);
+    if (recent.length === 0) {
+      ipRateBuckets.delete(key);
+    } else {
+      ipRateBuckets.set(key, recent);
+    }
+  }
+  const current = (ipRateBuckets.get(ip) ?? []).filter((t) => t > cutoff);
+  if (current.length >= RATE_LIMIT_MAX_REQUESTS) {
+    return true;
+  }
+  current.push(now);
+  ipRateBuckets.set(ip, current);
+  return false;
+}
 
 function buildCacheKey(maskedText: string, imageBase64?: string): string {
   const hash = crypto.createHash('sha256');
@@ -140,13 +174,18 @@ const GEMINI_RESPONSE_SCHEMA = {
   properties: {
     contractType: {
       type: Type.STRING,
+      enum: ['rental_lease', 'employment_bond', 'internship_agreement'],
       description: 'One of rental_lease, employment_bond, internship_agreement',
     },
     inputSafety: {
       type: Type.OBJECT,
       properties: {
         piiTokensDetected: { type: Type.BOOLEAN },
-        detectedLanguage: { type: Type.STRING, description: 'en, hi, or mixed' },
+        detectedLanguage: {
+          type: Type.STRING,
+          enum: ['en', 'hi', 'mixed'],
+          description: 'en, hi, or mixed',
+        },
         photoProvided: { type: Type.BOOLEAN },
       },
       required: ['piiTokensDetected', 'detectedLanguage', 'photoProvided'],
@@ -195,10 +234,22 @@ const GEMINI_RESPONSE_SCHEMA = {
           quote: { type: Type.STRING },
           ruleId: {
             type: Type.STRING,
+            enum: [
+              'SEC_27_ICA',
+              'SEC_74_ICA',
+              'CODE_ON_WAGES_2019',
+              'MODEL_TENANCY_2021',
+              'REG_ACT_SEC_17',
+              'GENERAL_FAIRNESS',
+            ],
             description:
               'One of SEC_27_ICA, SEC_74_ICA, CODE_ON_WAGES_2019, MODEL_TENANCY_2021, REG_ACT_SEC_17, GENERAL_FAIRNESS',
           },
-          severity: { type: Type.STRING, description: 'high, medium, or low' },
+          severity: {
+            type: Type.STRING,
+            enum: ['high', 'medium', 'low'],
+            description: 'high, medium, or low',
+          },
           reasonEn: { type: Type.STRING },
           reasonHi: { type: Type.STRING },
           counterProposalEn: { type: Type.STRING },
@@ -246,7 +297,7 @@ CRITICAL SAFETY RULES:
 2. Return ONLY valid JSON matching the exact responseSchema.
 3. Never invent rupee amounts or months. If a numeric term is absent from the text/photo, return 0 (and for boolean isRegistered, return true unless the contract explicitly says unregistered / e-stamp only without Sub-Registrar registration).
 4. Provide concise, plain everyday language in both English ("en") and natural Hindi Devanagari ("hi") with zero legal jargon or AI hype words.
-5. Map flagged clauses accurately to one of: SEC_27_ICA, SEC_74_ICA, CODE_ON_WAGES_2019, MODEL_TENANCY_2021, REG_ACT_SEC_17, or GENERAL_FAIRNESS.
+5. Map flagged clauses accurately to one of: SEC_27_ICA, SEC_74_ICA, CODE_ON_WAGES_2019, MODEL_TENANCY_2021, REG_ACT_SEC_17, or GENERAL_FAIRNESS. Map residential lease deductions (painting/cleaning/repair cuts) to MODEL_TENANCY_2021 or GENERAL_FAIRNESS—never map residential rent deductions to CODE_ON_WAGES_2019.
 6. If the agreement is fair and balanced (e.g., paid stipend, zero bond, short mutual notice, no post-exit non-compete), return an empty flaggedClauses array [] and clear positive confirmation.`;
 
 export default async function auditHandler(req: Request, res: Response): Promise<void> {
@@ -292,6 +343,16 @@ export default async function auditHandler(req: Request, res: Response): Promise
       },
     };
     res.status(200).json(result);
+    return;
+  }
+
+  const clientIp = getClientIp(req);
+  if (isRateLimited(clientIp, now)) {
+    res.setHeader('Retry-After', '60');
+    res.status(429).json({
+      errorCode: 'RATE_LIMITED',
+      message: 'Too many audit requests from this session. Please wait a minute and retry.',
+    });
     return;
   }
 
