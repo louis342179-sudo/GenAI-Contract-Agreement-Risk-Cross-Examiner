@@ -1,10 +1,16 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { AlertTriangle } from 'lucide-react';
 import { AuditActionPanel } from './components/AuditActionPanel.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { ExposureCenter } from './components/ExposureCenter.tsx';
 import { HeaderBar } from './components/HeaderBar.tsx';
 import { InputWorkspace } from './components/InputWorkspace.tsx';
 import { PRESET_CONTRACTS, buildOfflineFallbackResponse } from './data/presets.ts';
+import {
+  computeAuditInputHash,
+  getCachedAudit,
+  setCachedAudit,
+} from './logic/auditCache.ts';
 import {
   calculateExposureAndRisk,
   getDefaultSlidersForContract,
@@ -53,6 +59,24 @@ export default function App() {
   });
   const [isAuditing, setIsAuditing] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
+  const [geminiKeyMissing, setGeminiKeyMissing] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/health')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { geminiConfigured?: boolean } | null) => {
+        if (active && data && data.geminiConfigured === false) {
+          setGeminiKeyMissing(true);
+        }
+      })
+      .catch(() => {
+        // Ignore network errors during static offline usage
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const maskingResult = useMemo(() => maskIndianPii(rawText), [rawText]);
 
@@ -135,6 +159,27 @@ export default function App() {
     const clientStart = performance.now();
 
     try {
+      const inputHash = await computeAuditInputHash(
+        maskingResult.maskedText,
+        imageBase64,
+        imageMimeType
+      );
+      const cached = getCachedAudit(inputHash);
+      if (cached && cached.meta.mode === 'live') {
+        setAudit(cached.audit);
+        setParams(cached.audit.aiEstimateParams);
+        setSliders(
+          getDefaultSlidersForContract(cached.audit.contractType, cached.audit.aiEstimateParams)
+        );
+        setMeta({
+          ...cached.meta,
+          latencyMs: Math.max(1, Math.round(performance.now() - clientStart)),
+          cacheStatus: 'HIT',
+        });
+        setIsAuditing(false);
+        return;
+      }
+
       const [fetchOutcome] = await Promise.allSettled([
         fetch('/api/audit', {
           method: 'POST',
@@ -151,6 +196,8 @@ export default function App() {
         const json = (await fetchOutcome.value.json()) as AuditApiResult;
         const parsed = AuditAIResponseSchema.safeParse(json.audit);
         if (parsed.success) {
+          setGeminiKeyMissing(false);
+          setCachedAudit(inputHash, parsed.data, json.meta);
           setAudit(parsed.data);
           setParams(parsed.data.aiEstimateParams);
           setSliders(
@@ -162,7 +209,7 @@ export default function App() {
         }
       }
 
-      let fallbackMessage = 'Live Gemini audit unavailable; running deterministic local audit.';
+      let fallbackMessage = 'Live Gemini audit unavailable; deterministic local fallback active.';
       if (fetchOutcome.status === 'fulfilled') {
         try {
           const errBody = (await fetchOutcome.value.json()) as {
@@ -170,10 +217,11 @@ export default function App() {
             message?: string;
           };
           if (errBody.errorCode === 'MISSING_API_KEY') {
+            setGeminiKeyMissing(true);
             fallbackMessage =
-              'Offline Demo Mode active (live server key not configured). Using deterministic local audit.';
+              'Live Gemini Key Missing — Demo Fallback Active. Using deterministic local extraction.';
           } else if (errBody.message) {
-            fallbackMessage = `${errBody.message} Switched to Offline Demo Mode.`;
+            fallbackMessage = `${errBody.message} Demo Fallback Active.`;
           }
         } catch {
           // Ignore non-JSON error body
@@ -212,6 +260,24 @@ export default function App() {
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
       <HeaderBar language={language} onLanguageChange={setLanguage} meta={meta} />
 
+      {/* Explicit missing server key warning banner */}
+      {geminiKeyMissing && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="bg-amber-50 border-b border-amber-200 no-print"
+        >
+          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-2 flex items-start sm:items-center gap-2 text-xs text-amber-950">
+            <AlertTriangle className="w-4 h-4 text-amber-800 shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
+            <span>
+              <strong>Live Gemini Key Missing — Demo Fallback Active.</strong> Sample presets, PII
+              redaction, rupee exposure math, and statutory rules run locally. Configure your
+              server API key for live extraction.
+            </span>
+          </div>
+        </div>
+      )}
+
       {/* Print-only header */}
       <div className="hidden print-only px-4 pb-4 border-b border-slate-300">
         <h1 className="text-xl font-bold text-slate-900">
@@ -224,7 +290,7 @@ export default function App() {
 
       <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-5">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          <div className="lg:col-span-4">
+          <div className="lg:col-span-4 min-w-0">
             <ErrorBoundary panelName="Input & Privacy Shield">
               <InputWorkspace
                 presets={PRESET_CONTRACTS}
@@ -244,7 +310,7 @@ export default function App() {
             </ErrorBoundary>
           </div>
 
-          <div className="lg:col-span-4">
+          <div className="lg:col-span-4 min-w-0">
             <ErrorBoundary panelName="Exposure Simulator">
               <ExposureCenter
                 contractType={audit.contractType}
@@ -258,7 +324,7 @@ export default function App() {
             </ErrorBoundary>
           </div>
 
-          <div className="lg:col-span-4">
+          <div className="lg:col-span-4 min-w-0">
             <ErrorBoundary panelName="Audit & Action Plan">
               <AuditActionPanel
                 language={language}

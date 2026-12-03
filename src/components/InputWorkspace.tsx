@@ -86,16 +86,16 @@ export function InputWorkspace({
                 type="button"
                 onClick={() => onSelectPreset(preset)}
                 aria-pressed={isActive}
-                className={`text-left px-3 py-2.5 rounded-lg border transition-colors ${
+                className={`min-w-0 text-left px-3 py-2.5 rounded-lg border transition-colors ${
                   isActive
                     ? 'bg-emerald-50/70 border-emerald-700 text-slate-900'
                     : 'bg-slate-50/60 border-slate-200 text-slate-800 hover:bg-slate-100/80'
                 }`}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-slate-900">{preset.shortLabel}</span>
+                <div className="flex items-center justify-between gap-2 min-w-0">
+                  <span className="text-xs font-bold text-slate-900 truncate">{preset.shortLabel}</span>
                   {isActive && (
-                    <span className="text-[11px] font-semibold text-emerald-800">Active</span>
+                    <span className="text-[11px] font-semibold text-emerald-800 shrink-0">Active</span>
                   )}
                 </div>
                 <p className="text-[11px] text-slate-600 mt-0.5 truncate">{preset.subtitle}</p>
@@ -125,6 +125,7 @@ export function InputWorkspace({
         </div>
         <textarea
           id="contract-input"
+          aria-label="Contract or offer letter text"
           rows={8}
           value={rawText}
           onChange={(e) => onChangeText(e.target.value)}
@@ -151,6 +152,7 @@ export function InputWorkspace({
           <input
             ref={fileInputRef}
             id="clause-photo-upload"
+            aria-label="Upload cropped clause photo"
             type="file"
             accept="image/png,image/jpeg,image/webp"
             onChange={handleFileChange}
@@ -210,7 +212,7 @@ export function InputWorkspace({
           </span>
         </div>
 
-        <div className="grid grid-cols-5 gap-1.5 text-center border border-slate-200 rounded-lg py-2 px-1 bg-slate-50/70">
+        <div className="grid grid-cols-5 gap-1 text-center border border-slate-200 rounded-lg py-2 px-1 bg-slate-50/70">
           <div>
             <div className="text-[11px] text-slate-600">Phone</div>
             <div className="text-xs font-mono font-semibold tabular-nums text-slate-900">
@@ -247,6 +249,7 @@ export function InputWorkspace({
           type="button"
           onClick={() => setShowMaskedPayload((prev) => !prev)}
           aria-expanded={showMaskedPayload}
+          aria-controls="masked-payload-preview"
           className="inline-flex items-center justify-between w-full px-3 py-2 text-xs font-medium text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg transition-colors"
         >
           <span>Inspect Masked Payload Sent to Server</span>
@@ -259,8 +262,9 @@ export function InputWorkspace({
 
         {showMaskedPayload && (
           <div
+            id="masked-payload-preview"
             aria-label="Sanitized contract payload preview"
-            className="max-h-44 overflow-y-auto rounded-lg border border-slate-200 bg-slate-900 text-slate-100 p-3 text-[11px] font-mono leading-relaxed whitespace-pre-wrap"
+            className="max-h-44 overflow-y-auto rounded-lg border border-slate-200 bg-slate-900 text-slate-100 p-3 text-[11px] font-mono leading-relaxed whitespace-pre-wrap break-words"
           >
             {segments.length === 0 ? (
               <span className="text-slate-400">No text entered yet.</span>

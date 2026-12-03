@@ -168,6 +168,8 @@ CRITICAL SAFETY RULES:
 6. If the agreement is fair and balanced (e.g., paid stipend, zero bond, short mutual notice, no post-exit non-compete), return an empty flaggedClauses array [] and clear positive confirmation.`;
 
 export default async function auditHandler(req: Request, res: Response): Promise<void> {
+  res.setHeader('Cache-Control', 'private, no-store');
+
   if (req.method !== 'POST') {
     res.status(405).json({ errorCode: 'METHOD_NOT_ALLOWED', message: 'Use POST /api/audit.' });
     return;

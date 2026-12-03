@@ -74,8 +74,8 @@ export function maskIndianPii(inputText: string): MaskingResult {
     return `${prefix}${registerToken(phone, 'PHONE')}`;
   });
 
-  // 5. UPI ID (handle without dot-TLD)
-  const upiRegex = /\b[a-zA-Z0-9._-]{2,}@[a-zA-Z]{2,}\b(?![.])/g;
+  // 5. UPI ID (handle without dot-TLD, allowing trailing sentence punctuation)
+  const upiRegex = /\b[a-zA-Z0-9._-]{2,}@[a-zA-Z0-9]{2,}\b(?!\.[A-Za-z0-9]{2,})/g;
   maskedText = maskedText.replace(upiRegex, (match) => registerToken(match, 'UPI'));
 
   return {

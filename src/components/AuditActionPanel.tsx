@@ -177,14 +177,14 @@ export function AuditActionPanel({
       aria-labelledby="zone-3-heading"
       className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 flex flex-col gap-5"
     >
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 id="zone-3-heading" className="text-base font-bold text-slate-900">
             3. {isHi ? 'कानूनी संदर्भ, कार्य योजना और निर्यात' : 'Audit Findings, Action Plan & Export'}
           </h2>
-          <p className="text-xs text-slate-600 mt-0.5">
+          <span className="inline-block mt-1 text-[11px] font-medium text-slate-700 bg-slate-100 border border-slate-200 rounded px-2 py-0.5">
             AI Estimate — For Guidance Only
-          </p>
+          </span>
         </div>
       </div>
 
@@ -325,6 +325,7 @@ export function AuditActionPanel({
               <label className="flex items-start gap-2.5 text-xs text-slate-800 cursor-pointer">
                 <input
                   type="checkbox"
+                  aria-label={`Action step ${index + 1}: ${step}`}
                   checked={Boolean(checkedSteps[index])}
                   onChange={() => toggleStep(index)}
                   className="mt-0.5 w-4 h-4 rounded border-slate-300 text-emerald-800 shrink-0"
@@ -344,6 +345,7 @@ export function AuditActionPanel({
           type="button"
           onClick={() => setShowAiTrace((prev) => !prev)}
           aria-expanded={showAiTrace}
+          aria-controls="ai-decision-trace-panel"
           className="w-full flex items-center justify-between px-3 py-2 text-xs font-semibold text-slate-800 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg transition-colors"
         >
           <span>How AI Decided & Safety Check</span>
@@ -355,7 +357,10 @@ export function AuditActionPanel({
         </button>
 
         {showAiTrace && (
-          <div className="mt-2.5 p-3 rounded-lg border border-slate-200 bg-slate-50/70 flex flex-col gap-3 text-xs">
+          <div
+            id="ai-decision-trace-panel"
+            className="mt-2.5 p-3 rounded-lg border border-slate-200 bg-slate-50/70 flex flex-col gap-3 text-xs"
+          >
             <div className="grid grid-cols-2 gap-2 font-mono text-[11px]">
               <div>
                 <span className="text-slate-600 block">Latency</span>
@@ -422,6 +427,7 @@ export function AuditActionPanel({
           <button
             type="button"
             onClick={() => handleCopy('whatsapp-full', shareText)}
+            aria-label="Copy WhatsApp counter-proposal message"
             className="inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-bold text-white bg-emerald-800 hover:bg-emerald-900 rounded-lg transition-colors whitespace-nowrap"
           >
             {copiedId === 'whatsapp-full' ? (
@@ -440,6 +446,7 @@ export function AuditActionPanel({
           <button
             type="button"
             onClick={() => window.print()}
+            aria-label="Print or save audit summary as PDF"
             className="inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-bold text-slate-800 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-lg transition-colors whitespace-nowrap"
           >
             <Printer className="w-3.5 h-3.5" aria-hidden="true" />
@@ -447,11 +454,12 @@ export function AuditActionPanel({
           </button>
         </div>
 
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <a
             href={whatsappUrl}
             target="_blank"
             rel="noopener noreferrer"
+            aria-label="Open counter-proposal in WhatsApp"
             className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-emerald-900 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition-colors whitespace-nowrap"
           >
             <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
@@ -461,6 +469,7 @@ export function AuditActionPanel({
           <button
             type="button"
             onClick={handleDownloadSummary}
+            aria-label="Download plain text audit summary"
             className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg transition-colors whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5" aria-hidden="true" />

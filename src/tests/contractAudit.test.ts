@@ -145,4 +145,34 @@ Monthly rent is ₹25,000 and bond penalty is ₹2,00,000 or Rs. 15,000.`;
     const invalid = AuditAIResponseSchema.safeParse({ contractType: 'invalid_type' });
     expect(invalid.success).toBe(false);
   });
+
+  it('memoizes identical inputs deterministically via SHA-256 cache', async () => {
+    const {
+      clearAuditCache,
+      computeAuditInputHash,
+      getCachedAudit,
+      setCachedAudit,
+    } = await import('../logic/auditCache.ts');
+
+    clearAuditCache();
+    const hashA = await computeAuditInputHash('Rent ₹25,000 [PHONE_1]');
+    const hashB = await computeAuditInputHash('  Rent ₹25,000 [PHONE_1]  ');
+    const hashC = await computeAuditInputHash('Rent ₹30,000 [PHONE_1]');
+
+    expect(hashA).toBe(hashB);
+    expect(hashA).not.toBe(hashC);
+    expect(getCachedAudit(hashA)).toBeNull();
+
+    setCachedAudit(hashA, PRESET_CONTRACTS[0].fallbackAudit, {
+      mode: 'live',
+      latencyMs: 320,
+      cacheStatus: 'MISS',
+      modelUsed: 'gemini-2.5-flash',
+    });
+
+    const hit = getCachedAudit(hashB);
+    expect(hit).not.toBeNull();
+    expect(hit?.audit.contractType).toBe('rental_lease');
+    expect(hit?.meta.mode).toBe('live');
+  });
 });

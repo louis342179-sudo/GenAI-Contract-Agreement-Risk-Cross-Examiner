@@ -122,13 +122,16 @@ export function ExposureCenter({
       </div>
 
       {/* Score & Rupee KPIs */}
-      <div className="border border-slate-200 rounded-lg divide-y divide-slate-200 bg-slate-50/50">
+      <div
+        aria-live="polite"
+        className="border border-slate-200 rounded-lg divide-y divide-slate-200 bg-slate-50/50"
+      >
         <div className="px-3.5 py-3 flex items-center justify-between gap-3">
           <div>
             <div className="text-xs text-slate-600">Deterministic Risk Score</div>
             <div className="mt-0.5">{renderRiskBadge()}</div>
           </div>
-          <div className="text-right">
+          <div className="text-right shrink-0">
             <span
               data-testid="risk-score-value"
               className="text-2xl font-bold font-mono tabular-nums text-slate-900"
@@ -140,30 +143,29 @@ export function ExposureCenter({
         </div>
 
         <div className="grid grid-cols-3 divide-x divide-slate-200">
-          <div className="p-3">
+          <div className="p-2.5 sm:p-3 min-w-0">
             <div className="text-[11px] text-slate-600">Worst-Case</div>
             <div
               data-testid="worst-case-inr"
-              className="text-sm sm:text-base font-bold font-mono tabular-nums text-red-700 mt-0.5"
+              className="text-xs sm:text-base font-bold font-mono tabular-nums text-red-700 mt-0.5 break-words"
             >
               {formatINR(exposure.worstCaseExposureINR)}
             </div>
           </div>
-          <div className="p-3">
+          <div className="p-2.5 sm:p-3 min-w-0">
             <div className="text-[11px] text-slate-600">Negotiated</div>
             <div
               data-testid="negotiated-inr"
-              className="text-sm sm:text-base font-bold font-mono tabular-nums text-slate-900 mt-0.5"
+              className="text-xs sm:text-base font-bold font-mono tabular-nums text-slate-900 mt-0.5 break-words"
             >
               {formatINR(exposure.negotiatedExposureINR)}
             </div>
           </div>
-          <div className="p-3 bg-emerald-50/60">
+          <div className="p-2.5 sm:p-3 bg-emerald-50/60 min-w-0">
             <div className="text-[11px] text-emerald-900 font-medium">Savings</div>
             <div
-              aria-live="polite"
               data-testid="potential-savings-inr"
-              className="text-sm sm:text-base font-bold font-mono tabular-nums text-emerald-800 mt-0.5"
+              className="text-xs sm:text-base font-bold font-mono tabular-nums text-emerald-800 mt-0.5 break-words"
             >
               {formatINR(exposure.potentialSavingsINR)}
             </div>
@@ -173,13 +175,18 @@ export function ExposureCenter({
 
       {/* Inline SVG Stacked Comparison Chart */}
       <div className="flex flex-col gap-2">
-        <h3 className="text-xs font-semibold text-slate-800">
-          Worst-Case vs. Negotiated Rupee Exposure
-        </h3>
-        <div className="border border-slate-200 rounded-lg p-3 bg-white">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-xs font-semibold text-slate-800">
+            Worst-Case vs. Negotiated Rupee Exposure
+          </h3>
+          <span className="text-[11px] font-medium text-slate-700 bg-slate-100 border border-slate-200 rounded px-2 py-0.5 shrink-0">
+            AI Estimate — For Guidance Only
+          </span>
+        </div>
+        <div className="border border-slate-200 rounded-lg p-3 bg-white overflow-hidden">
           <svg
             viewBox="0 0 360 128"
-            className="w-full h-auto overflow-visible"
+            className="w-full h-auto overflow-hidden"
             role="img"
             aria-label={`Exposure comparison chart: Worst-case ${formatINR(
               exposure.worstCaseExposureINR
@@ -391,6 +398,7 @@ export function ExposureCenter({
             <input
               type="checkbox"
               checked={sliders.waiveWageWithholding}
+              aria-label="Unblock Exit Salary or Stipend"
               onChange={(e) =>
                 onChangeSliders({ ...sliders, waiveWageWithholding: e.target.checked })
               }
@@ -407,6 +415,7 @@ export function ExposureCenter({
           type="button"
           onClick={() => setShowVerifyParams((prev) => !prev)}
           aria-expanded={showVerifyParams}
+          aria-controls="verify-extracted-numbers"
           className="w-full flex items-center justify-between px-3 py-2 text-xs font-semibold text-slate-800 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg transition-colors"
         >
           <span>Verify Extracted Numbers (AI Estimate — For Guidance Only)</span>
@@ -418,7 +427,7 @@ export function ExposureCenter({
         </button>
 
         {showVerifyParams && (
-          <div className="mt-3 grid grid-cols-2 gap-2.5 text-xs">
+          <div id="verify-extracted-numbers" className="mt-3 grid grid-cols-2 gap-2.5 text-xs">
             <label className="flex flex-col gap-1">
               <span className="text-slate-600">
                 {contractType === 'rental_lease' ? 'Monthly Rent (₹)' : 'Monthly Pay (₹)'}
@@ -426,6 +435,7 @@ export function ExposureCenter({
               <input
                 type="number"
                 min={0}
+                aria-label={contractType === 'rental_lease' ? 'Monthly Rent in Rupees' : 'Monthly Pay in Rupees'}
                 value={params.monthlyAmountINR}
                 onChange={(e) => updateNumericParam('monthlyAmountINR', e.target.value)}
                 className="px-2.5 py-1.5 rounded border border-slate-300 font-mono tabular-nums"
@@ -436,6 +446,7 @@ export function ExposureCenter({
               <input
                 type="number"
                 min={0}
+                aria-label="Security Deposit in Months"
                 value={params.depositMonths}
                 onChange={(e) => updateNumericParam('depositMonths', e.target.value)}
                 className="px-2.5 py-1.5 rounded border border-slate-300 font-mono tabular-nums"
@@ -446,6 +457,7 @@ export function ExposureCenter({
               <input
                 type="number"
                 min={0}
+                aria-label="Lock-In Period in Months"
                 value={params.lockInMonths}
                 onChange={(e) => updateNumericParam('lockInMonths', e.target.value)}
                 className="px-2.5 py-1.5 rounded border border-slate-300 font-mono tabular-nums"
@@ -456,6 +468,7 @@ export function ExposureCenter({
               <input
                 type="number"
                 min={0}
+                aria-label="Notice Period in Days"
                 value={params.noticeDays}
                 onChange={(e) => updateNumericParam('noticeDays', e.target.value)}
                 className="px-2.5 py-1.5 rounded border border-slate-300 font-mono tabular-nums"
@@ -466,6 +479,7 @@ export function ExposureCenter({
               <input
                 type="number"
                 min={0}
+                aria-label="Bond Penalty in Rupees"
                 value={params.bondPenaltyINR}
                 onChange={(e) => updateNumericParam('bondPenaltyINR', e.target.value)}
                 className="px-2.5 py-1.5 rounded border border-slate-300 font-mono tabular-nums"
@@ -476,6 +490,7 @@ export function ExposureCenter({
               <input
                 type="number"
                 min={0}
+                aria-label="Flat Deduction in Rupees"
                 value={params.arbitraryDeductionINR}
                 onChange={(e) => updateNumericParam('arbitraryDeductionINR', e.target.value)}
                 className="px-2.5 py-1.5 rounded border border-slate-300 font-mono tabular-nums"
@@ -486,6 +501,7 @@ export function ExposureCenter({
               <input
                 type="number"
                 min={0}
+                aria-label="Contract Term in Months"
                 value={params.leaseTermMonths}
                 onChange={(e) => updateNumericParam('leaseTermMonths', e.target.value)}
                 className="px-2.5 py-1.5 rounded border border-slate-300 font-mono tabular-nums"
@@ -495,6 +511,7 @@ export function ExposureCenter({
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
                   type="checkbox"
+                  aria-label="Has Post-Exit Non-Compete"
                   checked={params.hasPostExitNonCompete}
                   onChange={(e) =>
                     onChangeParams({ ...params, hasPostExitNonCompete: e.target.checked })
@@ -505,6 +522,7 @@ export function ExposureCenter({
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
                   type="checkbox"
+                  aria-label="Has Salary Withholding"
                   checked={params.hasWageWithholding}
                   onChange={(e) =>
                     onChangeParams({ ...params, hasWageWithholding: e.target.checked })
@@ -515,6 +533,7 @@ export function ExposureCenter({
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
                   type="checkbox"
+                  aria-label="Agreement Is Registered"
                   checked={params.isRegistered}
                   onChange={(e) => onChangeParams({ ...params, isRegistered: e.target.checked })}
                 />
