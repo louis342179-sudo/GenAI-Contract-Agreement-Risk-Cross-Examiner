@@ -4,8 +4,11 @@ export const PRESET_CONTRACTS: PresetContract[] = [
   {
     id: 'preset_1_lease',
     shortLabel: '1. Bengaluru Lease Trap',
+    shortLabelHi: '1. बेंगलुरु किराया अनुबंध',
     title: 'Bengaluru 14-Month Flat Lease',
+    titleHi: 'बेंगलुरु 14-माह फ्लैट किराया अनुबंध',
     subtitle: '₹25,000/mo · 10-mo deposit · 11-mo lock-in · Unregistered',
+    subtitleHi: '₹25,000/माह · 10-माह डिपॉजिट · 11-माह लॉक-इन · अपंजीकृत',
     rawText: `RESIDENTIAL RENTAL AGREEMENT (BENGALURU)
 Landlord: Suresh Rao (PAN: BNZPR4412K, Mobile: +91 98451 22334, UPI: suresh.rent@okicici)
 Tenant: Ananya Verma (Aadhaar: 4521 8832 1094, Email: ananya.v@example.com)
@@ -115,8 +118,11 @@ Tenant: Ananya Verma (Aadhaar: 4521 8832 1094, Email: ananya.v@example.com)
   {
     id: 'preset_2_bond',
     shortLabel: '2. Hinglish IT Bond',
+    shortLabelHi: '2. हिंग्लिश आईटी बॉन्ड',
     title: 'Fresher IT Employment Bond (Hinglish)',
+    titleHi: 'फ्रेशर आईटी एम्प्लॉयमेंट बॉन्ड (हिंग्लिश)',
     subtitle: '₹30k/mo · ₹2,00,000 bond · 24-mo non-compete · Salary hold',
+    subtitleHi: '₹30,000/माह · ₹2,00,000 बॉन्ड · 24-माह नॉन-कम्पीट · सैलरी रोक',
     rawText: `OFFER CUM TRAINING BOND AGREEMENT
 Candidate: Arjun Mehta (PAN: CDEPM7821L, Mobile: +91 98765 43210, Aadhaar: 6432 9104 5518, UPI: arjun.pay@ybl)
 Employer: ApexCode Services Pvt Ltd
@@ -227,8 +233,11 @@ Employer: ApexCode Services Pvt Ltd
   {
     id: 'preset_3_internship',
     shortLabel: '3. Safe Paid Internship',
+    shortLabelHi: '3. सुरक्षित पेड इंटर्नशिप',
     title: 'Fair Paid Internship Offer',
+    titleHi: 'उचित पेड इंटर्नशिप ऑफर',
     subtitle: '₹20k/mo stipend · ₹0 bond · 15-day mutual notice · Fair terms',
+    subtitleHi: '₹20,000/माह स्टाइपेंड · ₹0 बॉन्ड · 15-दिन नोटिस · संतुलित शर्तें',
     rawText: `PAID INTERNSHIP OFFER LETTER
 Intern: Priya Nair
 Company: BrightGrid Analytics Pvt Ltd

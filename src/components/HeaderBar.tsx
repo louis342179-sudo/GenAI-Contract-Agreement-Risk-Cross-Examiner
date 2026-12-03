@@ -9,6 +9,7 @@ interface HeaderBarProps {
 
 export function HeaderBar({ language, onLanguageChange, meta }: HeaderBarProps) {
   const isLive = meta.mode === 'live';
+  const isHi = language === 'hi';
 
   return (
     <header className="bg-white border-b border-slate-200 no-print">
@@ -19,31 +20,33 @@ export function HeaderBar({ language, onLanguageChange, meta }: HeaderBarProps) 
           </div>
           <div className="min-w-0">
             <h1 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 whitespace-nowrap">
-              ClauseShield India
+              {isHi ? 'क्लॉज़शील्ड इंडिया (ClauseShield)' : 'ClauseShield India'}
             </h1>
             <p className="text-xs text-slate-600 leading-snug">
-              Informational Risk Audit Only — Not Formal Legal Advice.
+              {isHi
+                ? 'केवल सूचनात्मक जोखिम समीक्षा — औपचारिक कानूनी सलाह नहीं।'
+                : 'Informational Risk Audit Only — Not Formal Legal Advice.'}
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between sm:justify-end gap-3 sm:gap-6 w-full sm:w-auto shrink-0">
+        <div className="flex flex-wrap items-center justify-between sm:justify-end gap-3 sm:gap-5 w-full sm:w-auto shrink-0">
           <div
             className="flex items-center gap-2 text-xs font-medium text-slate-700"
             aria-live="polite"
           >
             {isLive ? (
-              <>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-900 font-semibold">
                 <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
-                <span>Live Gemini Audit</span>
-              </>
+                <span>{isHi ? 'लाइव जेमिनी AI (Live Gemini AI)' : 'Live Gemini AI'}</span>
+              </span>
             ) : (
-              <>
-                <WifiOff className="w-4 h-4 text-amber-700 shrink-0" aria-hidden="true" />
-                <span>Offline Demo Mode</span>
-              </>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-50 border border-amber-200 text-amber-900 font-semibold">
+                <WifiOff className="w-4 h-4 text-amber-800 shrink-0" aria-hidden="true" />
+                <span>{isHi ? 'ऑफ़लाइन डेमो फ़ॉलबैक' : 'Demo Fallback Active'}</span>
+              </span>
             )}
-            <span className="text-slate-400" aria-hidden="true">
+            <span className="text-slate-600" aria-hidden="true">
               ·
             </span>
             <span className="text-slate-600 font-mono tabular-nums">
@@ -53,13 +56,14 @@ export function HeaderBar({ language, onLanguageChange, meta }: HeaderBarProps) 
 
           <div
             role="group"
-            aria-label="Audit summary language"
+            aria-label={isHi ? 'समीक्षा भाषा चुनें' : 'Audit summary language'}
             className="inline-flex items-center p-1 bg-slate-100 border border-slate-200 rounded-lg"
           >
             <button
               type="button"
               onClick={() => onLanguageChange('en')}
               aria-pressed={language === 'en'}
+              aria-label="Switch language to English"
               className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
                 language === 'en'
                   ? 'bg-white text-slate-900 shadow-xs'
@@ -72,13 +76,14 @@ export function HeaderBar({ language, onLanguageChange, meta }: HeaderBarProps) 
               type="button"
               onClick={() => onLanguageChange('hi')}
               aria-pressed={language === 'hi'}
+              aria-label="भाषा को हिंदी में बदलें"
               className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
                 language === 'hi'
                   ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              हिन्दी
+              हिंदी
             </button>
           </div>
         </div>

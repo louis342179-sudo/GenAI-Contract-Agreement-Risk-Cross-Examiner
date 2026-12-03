@@ -310,8 +310,21 @@ export default async function auditHandler(req: Request, res: Response): Promise
   }
 
   const finalStatus = getHttpStatusFromError(lastError) ?? 502;
+  const errMsg = lastError instanceof Error ? lastError.message : String(lastError ?? '');
+  const isAuthOrKeyError =
+    errMsg.includes('API_KEY_INVALID') ||
+    errMsg.includes('API key not valid') ||
+    finalStatus === 401 ||
+    finalStatus === 403;
+
   res.status(finalStatus === 429 ? 429 : 503).json({
-    errorCode: finalStatus === 429 ? 'RATE_LIMITED' : 'UPSTREAM_ERROR',
-    message: 'Live contract audit is temporarily busy. Using local deterministic audit mode.',
+    errorCode: isAuthOrKeyError
+      ? 'MISSING_API_KEY'
+      : finalStatus === 429
+        ? 'RATE_LIMITED'
+        : 'UPSTREAM_ERROR',
+    message: isAuthOrKeyError
+      ? 'Live Gemini Key Missing — Demo Fallback Active.'
+      : 'Live contract audit is temporarily busy. Using local deterministic audit mode.',
   });
 }

@@ -282,18 +282,22 @@ export function AuditActionPanel({
                       <button
                         type="button"
                         onClick={() => handleCopy(clause.id, proposal)}
-                        aria-label={`Copy counter-proposal for ${clause.id}`}
+                        aria-label={
+                          isHi
+                            ? `${clause.id} के लिए प्रस्ताव कॉपी करें`
+                            : `Copy counter-proposal for ${clause.id}`
+                        }
                         className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-800 hover:text-emerald-950 no-print"
                       >
                         {isCopied ? (
                           <>
                             <Check className="w-3 h-3" aria-hidden="true" />
-                            Copied
+                            {isHi ? 'कॉपी हुआ' : 'Copied'}
                           </>
                         ) : (
                           <>
                             <Copy className="w-3 h-3" aria-hidden="true" />
-                            Copy
+                            {isHi ? 'कॉपी करें' : 'Copy'}
                           </>
                         )}
                       </button>
@@ -325,7 +329,7 @@ export function AuditActionPanel({
               <label className="flex items-start gap-2.5 text-xs text-slate-800 cursor-pointer">
                 <input
                   type="checkbox"
-                  aria-label={`Action step ${index + 1}: ${step}`}
+                  aria-label={isHi ? `कार्य कदम ${index + 1}: ${step}` : `Action step ${index + 1}: ${step}`}
                   checked={Boolean(checkedSteps[index])}
                   onChange={() => toggleStep(index)}
                   className="mt-0.5 w-4 h-4 rounded border-slate-300 text-emerald-800 shrink-0"
@@ -348,7 +352,9 @@ export function AuditActionPanel({
           aria-controls="ai-decision-trace-panel"
           className="w-full flex items-center justify-between px-3 py-2 text-xs font-semibold text-slate-800 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg transition-colors"
         >
-          <span>How AI Decided & Safety Check</span>
+          <span>
+            {isHi ? 'AI ने निर्णय कैसे लिया और सुरक्षा जांच' : 'How AI Decided & Safety Check'}
+          </span>
           {showAiTrace ? (
             <ChevronUp className="w-4 h-4 text-slate-600" aria-hidden="true" />
           ) : (
@@ -363,23 +369,23 @@ export function AuditActionPanel({
           >
             <div className="grid grid-cols-2 gap-2 font-mono text-[11px]">
               <div>
-                <span className="text-slate-600 block">Latency</span>
+                <span className="text-slate-600 block">{isHi ? 'विलंब (Latency)' : 'Latency'}</span>
                 <span className="font-semibold tabular-nums text-slate-900">
                   {meta.latencyMs} ms
                 </span>
               </div>
               <div>
-                <span className="text-slate-600 block">Cache Status</span>
+                <span className="text-slate-600 block">{isHi ? 'कैश स्थिति' : 'Cache Status'}</span>
                 <span className="font-semibold text-slate-900">{meta.cacheStatus}</span>
               </div>
               <div>
-                <span className="text-slate-600 block">Engine / Mode</span>
+                <span className="text-slate-600 block">{isHi ? 'इंजन / मोड' : 'Engine / Mode'}</span>
                 <span className="font-semibold text-slate-900">{meta.modelUsed}</span>
               </div>
               <div>
-                <span className="text-slate-600 block">Masked PII</span>
+                <span className="text-slate-600 block">{isHi ? 'मास्क की गई PII' : 'Masked PII'}</span>
                 <span className="font-semibold tabular-nums text-slate-900">
-                  {maskingResult.redactionCount} items
+                  {isHi ? `${maskingResult.redactionCount} आइटम` : `${maskingResult.redactionCount} items`}
                 </span>
               </div>
             </div>
@@ -387,13 +393,15 @@ export function AuditActionPanel({
             {exposure.scoreBreakdown.length > 0 && (
               <div className="pt-2 border-t border-slate-200">
                 <div className="font-bold text-slate-900 mb-1">
-                  Deterministic Score Breakdown ({exposure.riskScore}/100)
+                  {isHi
+                    ? `निर्धारित स्कोर विवरण (${exposure.riskScore}/100)`
+                    : `Deterministic Score Breakdown (${exposure.riskScore}/100)`}
                 </div>
                 <ul className="flex flex-col gap-1">
                   {exposure.scoreBreakdown.map((item, idx) => (
                     <li key={idx} className="flex items-start justify-between gap-2 text-[11px]">
                       <span className="text-slate-700">
-                        {item.label}: {item.reason}
+                        {isHi ? `${item.labelHi}: ${item.reasonHi}` : `${item.label}: ${item.reason}`}
                       </span>
                       <span className="font-mono font-bold tabular-nums text-red-700 shrink-0">
                         +{item.points}
@@ -405,12 +413,14 @@ export function AuditActionPanel({
             )}
 
             <div className="pt-2 border-t border-slate-200">
-              <div className="font-bold text-slate-900 mb-1">Extraction & Safety Trace</div>
+              <div className="font-bold text-slate-900 mb-1">
+                {isHi ? 'निष्कर्षण और सुरक्षा विवरण' : 'Extraction & Safety Trace'}
+              </div>
               <ul className="list-disc list-inside flex flex-col gap-1 text-[11px] text-slate-700">
                 <li>
-                  PII tokens detected: {audit.inputSafety.piiTokensDetected ? 'Yes' : 'No'} ·
-                  Language: {audit.inputSafety.detectedLanguage} · Photo:{' '}
-                  {audit.inputSafety.photoProvided ? 'Attached' : 'None'}
+                  {isHi
+                    ? `PII टोकन मिले: ${audit.inputSafety.piiTokensDetected ? 'हाँ' : 'नहीं'} · भाषा: ${audit.inputSafety.detectedLanguage} · फोटो: ${audit.inputSafety.photoProvided ? 'संलग्न' : 'नहीं'}`
+                    : `PII tokens detected: ${audit.inputSafety.piiTokensDetected ? 'Yes' : 'No'} · Language: ${audit.inputSafety.detectedLanguage} · Photo: ${audit.inputSafety.photoProvided ? 'Attached' : 'None'}`}
                 </li>
                 {audit.aiDecisionTrace.map((line, i) => (
                   <li key={i}>{line}</li>
@@ -427,18 +437,22 @@ export function AuditActionPanel({
           <button
             type="button"
             onClick={() => handleCopy('whatsapp-full', shareText)}
-            aria-label="Copy WhatsApp counter-proposal message"
+            aria-label={
+              isHi
+                ? 'व्हाट्सएप काउंटर-प्रपोजल संदेश कॉपी करें'
+                : 'Copy WhatsApp counter-proposal message'
+            }
             className="inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-bold text-white bg-emerald-800 hover:bg-emerald-900 rounded-lg transition-colors whitespace-nowrap"
           >
             {copiedId === 'whatsapp-full' ? (
               <>
                 <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Copied Message!</span>
+                <span>{isHi ? 'संदेश कॉपी हो गया!' : 'Copied Message!'}</span>
               </>
             ) : (
               <>
                 <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Copy WhatsApp Message</span>
+                <span>{isHi ? 'व्हाट्सएप संदेश कॉपी करें' : 'Copy WhatsApp Message'}</span>
               </>
             )}
           </button>
@@ -446,11 +460,11 @@ export function AuditActionPanel({
           <button
             type="button"
             onClick={() => window.print()}
-            aria-label="Print or save audit summary as PDF"
+            aria-label={isHi ? 'ऑडिट सारांश प्रिंट या PDF सहेजें' : 'Print or save audit summary as PDF'}
             className="inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-bold text-slate-800 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-lg transition-colors whitespace-nowrap"
           >
             <Printer className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Print / Save Audit PDF</span>
+            <span>{isHi ? 'प्रिंट / PDF सहेजें' : 'Print / Save Audit PDF'}</span>
           </button>
         </div>
 
@@ -459,21 +473,21 @@ export function AuditActionPanel({
             href={whatsappUrl}
             target="_blank"
             rel="noopener noreferrer"
-            aria-label="Open counter-proposal in WhatsApp"
+            aria-label={isHi ? 'व्हाट्सएप में खोलें' : 'Open counter-proposal in WhatsApp'}
             className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-emerald-900 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition-colors whitespace-nowrap"
           >
             <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Open in WhatsApp</span>
+            <span>{isHi ? 'व्हाट्सएप में खोलें' : 'Open in WhatsApp'}</span>
           </a>
 
           <button
             type="button"
             onClick={handleDownloadSummary}
-            aria-label="Download plain text audit summary"
+            aria-label={isHi ? 'ऑडिट सारांश डाउनलोड करें' : 'Download plain text audit summary'}
             className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg transition-colors whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Download Summary</span>
+            <span>{isHi ? 'सारांश डाउनलोड करें' : 'Download Summary'}</span>
           </button>
         </div>
       </div>

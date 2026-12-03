@@ -101,8 +101,10 @@ export interface SliderTargets {
 
 export interface ScoreBreakdownItem {
   label: string;
+  labelHi: string;
   points: number;
   reason: string;
+  reasonHi: string;
 }
 
 export interface ExposureResult {
@@ -156,8 +158,11 @@ export interface StatutoryRuleCard {
 export interface PresetContract {
   id: 'preset_1_lease' | 'preset_2_bond' | 'preset_3_internship';
   shortLabel: string;
+  shortLabelHi: string;
   title: string;
+  titleHi: string;
   subtitle: string;
+  subtitleHi: string;
   rawText: string;
   defaultSliders: SliderTargets;
   fallbackAudit: AuditAIResponse;

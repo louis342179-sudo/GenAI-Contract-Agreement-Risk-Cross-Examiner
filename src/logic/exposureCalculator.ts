@@ -85,15 +85,19 @@ export function calculateExposureAndRisk(
     score += 25;
     scoreBreakdown.push({
       label: 'Excess Security Deposit',
+      labelHi: 'अत्यधिक सिक्योरिटी डिपॉजिट',
       points: 25,
       reason: `Deposit of ${n.depositMonths} months exceeds 2-month residential benchmark`,
+      reasonHi: `${n.depositMonths} महीने का डिपॉजिट 2 महीने के आवासीय मानक से अधिक है`,
     });
     if (n.depositMonths >= 6) {
       score += 10;
       scoreBreakdown.push({
         label: 'Severe Deposit Lock-Up',
+        labelHi: 'गंभीर डिपॉजिट लॉक-अप',
         points: 10,
         reason: `Deposit is ${n.depositMonths} months (>= 6 months)`,
+        reasonHi: `डिपॉजिट ${n.depositMonths} महीने का है (>= 6 महीने)`,
       });
     }
   }
@@ -102,8 +106,10 @@ export function calculateExposureAndRisk(
     score += 15;
     scoreBreakdown.push({
       label: 'Extended Lock-In Period',
+      labelHi: 'लंबी लॉक-इन अवधि',
       points: 15,
       reason: `${n.lockInMonths}-month lock-in restricts early exit`,
+      reasonHi: `${n.lockInMonths} महीने का लॉक-इन समय से पहले निकलने से रोकता है`,
     });
   }
 
@@ -111,8 +117,10 @@ export function calculateExposureAndRisk(
     score += 15;
     scoreBreakdown.push({
       label: 'Unregistered Long Lease',
+      labelHi: 'गैर-पंजीकृत लंबा किराया अनुबंध',
       points: 15,
       reason: `Lease term (${n.leaseTermMonths} months) exceeds 12 months without registration`,
+      reasonHi: `अनुबंध अवधि (${n.leaseTermMonths} महीने) बिना रजिस्ट्रेशन के 12 महीने से अधिक है`,
     });
   }
 
@@ -120,15 +128,19 @@ export function calculateExposureAndRisk(
     score += 20;
     scoreBreakdown.push({
       label: 'Employment / Exit Bond Penalty',
+      labelHi: 'रोजगार / एग्जिट बॉन्ड पेनल्टी',
       points: 20,
       reason: `Fixed exit penalty of ₹${Math.round(n.bondPenaltyINR).toLocaleString('en-IN')}`,
+      reasonHi: `₹${Math.round(n.bondPenaltyINR).toLocaleString('en-IN')} का तय एग्जिट जुर्माना`,
     });
     if (n.bondPenaltyINR >= 100000) {
       score += 10;
       scoreBreakdown.push({
         label: 'High Bond Threshold',
+        labelHi: 'उच्च बॉन्ड सीमा',
         points: 10,
         reason: 'Bond penalty is ₹1,00,000 or higher',
+        reasonHi: 'बॉन्ड पेनल्टी ₹1,00,000 या उससे अधिक है',
       });
     }
   }
@@ -137,8 +149,10 @@ export function calculateExposureAndRisk(
     score += 20;
     scoreBreakdown.push({
       label: 'Post-Exit Non-Compete Restraint',
+      labelHi: 'नौकरी के बाद नॉन-कम्पीट रोक',
       points: 20,
       reason: 'Restricts livelihood or employment after contract ends',
+      reasonHi: 'अनुबंध खत्म होने के बाद आजीविका या दूसरी नौकरी पर रोक लगाता है',
     });
   }
 
@@ -146,8 +160,10 @@ export function calculateExposureAndRisk(
     score += 20;
     scoreBreakdown.push({
       label: 'Salary / Stipend Withholding',
+      labelHi: 'सैलरी / स्टाइपेंड रोकना',
       points: 20,
       reason: 'Permits freezing or forfeiting earned pay on exit',
+      reasonHi: 'नौकरी छोड़ने पर कमाई गई सैलरी रोकने या जब्त करने की अनुमति देता है',
     });
   }
 
@@ -155,8 +171,10 @@ export function calculateExposureAndRisk(
     score += 10;
     scoreBreakdown.push({
       label: 'Flat Arbitrary Deduction',
+      labelHi: 'मनमानी एकमुश्त कटौती',
       points: 10,
       reason: `Unconditional deduction of ₹${Math.round(n.arbitraryDeductionINR).toLocaleString('en-IN')}`,
+      reasonHi: `₹${Math.round(n.arbitraryDeductionINR).toLocaleString('en-IN')} की बिना शर्त कटौती`,
     });
   }
 
@@ -164,8 +182,10 @@ export function calculateExposureAndRisk(
     score += 10;
     scoreBreakdown.push({
       label: 'Extended Notice Period',
+      labelHi: 'लंबा नोटिस पीरियड',
       points: 10,
       reason: `${n.noticeDays}-day notice exceeds standard 30-day window`,
+      reasonHi: `${n.noticeDays} दिन का नोटिस मानक 30 दिन की सीमा से अधिक है`,
     });
   }
 

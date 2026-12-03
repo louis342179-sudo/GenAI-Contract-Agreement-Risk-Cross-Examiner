@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { AuditActionPanel } from './components/AuditActionPanel.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
@@ -60,6 +60,9 @@ export default function App() {
   const [isAuditing, setIsAuditing] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
   const [geminiKeyMissing, setGeminiKeyMissing] = useState(false);
+  const [fallbackActive, setFallbackActive] = useState(false);
+
+  const auditSeqRef = useRef(0);
 
   useEffect(() => {
     let active = true;
@@ -68,6 +71,7 @@ export default function App() {
       .then((data: { geminiConfigured?: boolean } | null) => {
         if (active && data && data.geminiConfigured === false) {
           setGeminiKeyMissing(true);
+          setFallbackActive(true);
         }
       })
       .catch(() => {
@@ -90,6 +94,128 @@ export default function App() {
     [audit.contractType, params]
   );
 
+  const executeAudit = async (options: {
+    textToMask: string;
+    imgBase64?: string;
+    imgMime?: 'image/png' | 'image/jpeg' | 'image/webp';
+    preset?: PresetContract | null;
+  }) => {
+    const seqId = ++auditSeqRef.current;
+    const localMask = maskIndianPii(options.textToMask);
+    if (!localMask.maskedText.trim() && !options.imgBase64) return;
+
+    setIsAuditing(true);
+    setApiError(null);
+    const clientStart = performance.now();
+
+    try {
+      const inputHash = await computeAuditInputHash(
+        localMask.maskedText,
+        options.imgBase64,
+        options.imgMime
+      );
+      const cached = getCachedAudit(inputHash);
+      if (cached && cached.meta.mode === 'live') {
+        if (auditSeqRef.current !== seqId) return;
+        setGeminiKeyMissing(false);
+        setFallbackActive(false);
+        setAudit(cached.audit);
+        setParams(cached.audit.aiEstimateParams);
+        setSliders(
+          getDefaultSlidersForContract(cached.audit.contractType, cached.audit.aiEstimateParams)
+        );
+        setMeta({
+          ...cached.meta,
+          latencyMs: Math.max(1, Math.round(performance.now() - clientStart)),
+          cacheStatus: 'HIT',
+        });
+        setIsAuditing(false);
+        return;
+      }
+
+      const [fetchOutcome] = await Promise.allSettled([
+        fetch('/api/audit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            maskedText: localMask.maskedText,
+            imageBase64: options.imgBase64,
+            imageMimeType: options.imgMime,
+          }),
+        }),
+      ]);
+
+      if (auditSeqRef.current !== seqId) return;
+
+      if (fetchOutcome.status === 'fulfilled' && fetchOutcome.value.ok) {
+        const json = (await fetchOutcome.value.json()) as AuditApiResult;
+        const parsed = AuditAIResponseSchema.safeParse(json.audit);
+        if (parsed.success) {
+          setGeminiKeyMissing(false);
+          setFallbackActive(false);
+          setCachedAudit(inputHash, parsed.data, json.meta);
+          setAudit(parsed.data);
+          setParams(parsed.data.aiEstimateParams);
+          setSliders(
+            getDefaultSlidersForContract(parsed.data.contractType, parsed.data.aiEstimateParams)
+          );
+          setMeta(json.meta);
+          setIsAuditing(false);
+          return;
+        }
+      }
+
+      let isMissingKeyError = false;
+      let fallbackMessage = 'Live Gemini Key Missing — Demo Fallback Active.';
+      if (fetchOutcome.status === 'fulfilled') {
+        try {
+          const errBody = (await fetchOutcome.value.json()) as {
+            errorCode?: string;
+            message?: string;
+          };
+          if (errBody.errorCode === 'MISSING_API_KEY') {
+            isMissingKeyError = true;
+            fallbackMessage = 'Live Gemini Key Missing — Demo Fallback Active.';
+          } else if (errBody.message) {
+            fallbackMessage = `${errBody.message} Demo Fallback Active.`;
+          }
+        } catch {
+          // Ignore non-JSON error body
+        }
+      }
+
+      setGeminiKeyMissing((prev) => prev || isMissingKeyError);
+      setFallbackActive(true);
+
+      const fallbackAudit =
+        options.preset && !options.imgBase64
+          ? options.preset.fallbackAudit
+          : buildOfflineFallbackResponse(localMask.maskedText, Boolean(options.imgBase64));
+
+      setAudit(fallbackAudit);
+      setParams(fallbackAudit.aiEstimateParams);
+      setSliders(
+        options.preset && !options.imgBase64
+          ? options.preset.defaultSliders
+          : getDefaultSlidersForContract(
+              fallbackAudit.contractType,
+              fallbackAudit.aiEstimateParams
+            )
+      );
+      setMeta({
+        mode: 'offline_fallback',
+        latencyMs: Math.max(1, Math.round(performance.now() - clientStart)),
+        cacheStatus: 'LOCAL',
+        modelUsed: 'Deterministic Local Engine',
+      });
+      setApiError(fallbackMessage);
+    } finally {
+      if (auditSeqRef.current === seqId) {
+        setIsAuditing(false);
+      }
+    }
+  };
+
   const handleSelectPreset = (preset: PresetContract) => {
     setActivePresetId(preset.id);
     setRawText(preset.rawText);
@@ -102,6 +228,13 @@ export default function App() {
       latencyMs: 1,
       cacheStatus: 'LOCAL',
       modelUsed: 'Deterministic Local Engine',
+    });
+
+    void executeAudit({
+      textToMask: preset.rawText,
+      imgBase64: imageBase64,
+      imgMime: imageMimeType,
+      preset,
     });
   };
 
@@ -152,127 +285,48 @@ export default function App() {
     setSliders(getDefaultSlidersForContract(audit.contractType, params));
   };
 
-  const handleRunAudit = async () => {
-    if (!rawText.trim() && !imageBase64) return;
-    setIsAuditing(true);
-    setApiError(null);
-    const clientStart = performance.now();
-
-    try {
-      const inputHash = await computeAuditInputHash(
-        maskingResult.maskedText,
-        imageBase64,
-        imageMimeType
-      );
-      const cached = getCachedAudit(inputHash);
-      if (cached && cached.meta.mode === 'live') {
-        setAudit(cached.audit);
-        setParams(cached.audit.aiEstimateParams);
-        setSliders(
-          getDefaultSlidersForContract(cached.audit.contractType, cached.audit.aiEstimateParams)
-        );
-        setMeta({
-          ...cached.meta,
-          latencyMs: Math.max(1, Math.round(performance.now() - clientStart)),
-          cacheStatus: 'HIT',
-        });
-        setIsAuditing(false);
-        return;
-      }
-
-      const [fetchOutcome] = await Promise.allSettled([
-        fetch('/api/audit', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            maskedText: maskingResult.maskedText,
-            imageBase64,
-            imageMimeType,
-          }),
-        }),
-      ]);
-
-      if (fetchOutcome.status === 'fulfilled' && fetchOutcome.value.ok) {
-        const json = (await fetchOutcome.value.json()) as AuditApiResult;
-        const parsed = AuditAIResponseSchema.safeParse(json.audit);
-        if (parsed.success) {
-          setGeminiKeyMissing(false);
-          setCachedAudit(inputHash, parsed.data, json.meta);
-          setAudit(parsed.data);
-          setParams(parsed.data.aiEstimateParams);
-          setSliders(
-            getDefaultSlidersForContract(parsed.data.contractType, parsed.data.aiEstimateParams)
-          );
-          setMeta(json.meta);
-          setIsAuditing(false);
-          return;
-        }
-      }
-
-      let fallbackMessage = 'Live Gemini audit unavailable; deterministic local fallback active.';
-      if (fetchOutcome.status === 'fulfilled') {
-        try {
-          const errBody = (await fetchOutcome.value.json()) as {
-            errorCode?: string;
-            message?: string;
-          };
-          if (errBody.errorCode === 'MISSING_API_KEY') {
-            setGeminiKeyMissing(true);
-            fallbackMessage =
-              'Live Gemini Key Missing — Demo Fallback Active. Using deterministic local extraction.';
-          } else if (errBody.message) {
-            fallbackMessage = `${errBody.message} Demo Fallback Active.`;
-          }
-        } catch {
-          // Ignore non-JSON error body
-        }
-      }
-
-      const matchedPreset = PRESET_CONTRACTS.find((p) => p.id === activePresetId);
-      const fallbackAudit =
-        matchedPreset && !imageBase64
-          ? matchedPreset.fallbackAudit
-          : buildOfflineFallbackResponse(maskingResult.maskedText, Boolean(imageBase64));
-
-      setAudit(fallbackAudit);
-      setParams(fallbackAudit.aiEstimateParams);
-      setSliders(
-        matchedPreset && !imageBase64
-          ? matchedPreset.defaultSliders
-          : getDefaultSlidersForContract(
-              fallbackAudit.contractType,
-              fallbackAudit.aiEstimateParams
-            )
-      );
-      setMeta({
-        mode: 'offline_fallback',
-        latencyMs: Math.max(1, Math.round(performance.now() - clientStart)),
-        cacheStatus: 'LOCAL',
-        modelUsed: 'Deterministic Local Engine',
-      });
-      setApiError(fallbackMessage);
-    } finally {
-      setIsAuditing(false);
-    }
+  const handleRunAudit = () => {
+    const matchedPreset = PRESET_CONTRACTS.find((p) => p.id === activePresetId) ?? null;
+    void executeAudit({
+      textToMask: rawText,
+      imgBase64: imageBase64,
+      imgMime: imageMimeType,
+      preset: matchedPreset,
+    });
   };
+
+  const isHi = language === 'hi';
+  const showWarningBanner = geminiKeyMissing || fallbackActive;
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
       <HeaderBar language={language} onLanguageChange={setLanguage} meta={meta} />
 
-      {/* Explicit missing server key warning banner */}
-      {geminiKeyMissing && (
+      {/* Explicit missing key / fallback warning banner */}
+      {showWarningBanner && (
         <div
           role="status"
           aria-live="polite"
           className="bg-amber-50 border-b border-amber-200 no-print"
         >
           <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-2 flex items-start sm:items-center gap-2 text-xs text-amber-950">
-            <AlertTriangle className="w-4 h-4 text-amber-800 shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
+            <AlertTriangle
+              className="w-4 h-4 text-amber-800 shrink-0 mt-0.5 sm:mt-0"
+              aria-hidden="true"
+            />
             <span>
-              <strong>Live Gemini Key Missing — Demo Fallback Active.</strong> Sample presets, PII
-              redaction, rupee exposure math, and statutory rules run locally. Configure your
-              server API key for live extraction.
+              <strong>
+                {geminiKeyMissing
+                  ? isHi
+                    ? 'लाइव जेमिनी कुंजी अनुपलब्ध — डेमो फ़ॉलबैक सक्रिय (Live Gemini Key Missing — Demo Fallback Active)।'
+                    : 'Live Gemini Key Missing — Demo Fallback Active.'
+                  : isHi
+                    ? 'लाइव जेमिनी उपलब्ध नहीं — डेमो फ़ॉलबैक सक्रिय।'
+                    : 'Live Gemini Key Missing or Busy — Demo Fallback Active.'}
+              </strong>{' '}
+              {isHi
+                ? 'नमूना अनुबंध, स्थानीय PII मास्किंग, रुपये का जोखिम गणित और कानूनी नियम स्थानीय रूप से चल रहे हैं।'
+                : 'Sample presets, PII redaction, rupee exposure math, and statutory rules run locally.'}
             </span>
           </div>
         </div>
@@ -281,10 +335,14 @@ export default function App() {
       {/* Print-only header */}
       <div className="hidden print-only px-4 pb-4 border-b border-slate-300">
         <h1 className="text-xl font-bold text-slate-900">
-          ClauseShield India — Contract Risk Audit Report
+          {isHi
+            ? 'क्लॉज़शील्ड इंडिया — अनुबंध जोखिम ऑडिट रिपोर्ट'
+            : 'ClauseShield India — Contract Risk Audit Report'}
         </h1>
         <p className="text-xs text-slate-600">
-          Informational Risk Audit Only — Not Formal Legal Advice. AI Estimate — For Guidance Only.
+          {isHi
+            ? 'केवल सूचनात्मक जोखिम समीक्षा — औपचारिक कानूनी सलाह नहीं। AI अनुमान — केवल मार्गदर्शन के लिए।'
+            : 'Informational Risk Audit Only — Not Formal Legal Advice. AI Estimate — For Guidance Only.'}
         </p>
       </div>
 
@@ -293,6 +351,7 @@ export default function App() {
           <div className="lg:col-span-4 min-w-0">
             <ErrorBoundary panelName="Input & Privacy Shield">
               <InputWorkspace
+                language={language}
                 presets={PRESET_CONTRACTS}
                 activePresetId={activePresetId}
                 rawText={rawText}
@@ -313,6 +372,7 @@ export default function App() {
           <div className="lg:col-span-4 min-w-0">
             <ErrorBoundary panelName="Exposure Simulator">
               <ExposureCenter
+                language={language}
                 contractType={audit.contractType}
                 params={params}
                 sliders={sliders}
