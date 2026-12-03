@@ -76,7 +76,7 @@ const MODEL_CANDIDATES = [
   'gemini-3.5-flash-lite',
   'gemini-3.8-flash',
   'gemini-3-flash-preview',
-  'gemini-3.6-flash',
+  'gemini-3.7-flash',
 ] as const;
 const CACHE_TTL_MS = 60_000;
 const MAX_CACHE_ENTRIES = 100;

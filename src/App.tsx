@@ -503,7 +503,7 @@ export default function App() {
             </ErrorBoundary>
           </div>
 
-          <div ref={zone2Ref} className="lg:col-span-4 min-w-0 lg:sticky lg:top-4">
+          <div ref={zone2Ref} className="lg:col-span-4 min-w-0 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
             <ErrorBoundary
               language={language}
               panelName={isHi ? 'रुपये जोखिम सिम्युलेटर' : 'Exposure Simulator'}

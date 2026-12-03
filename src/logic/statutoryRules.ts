@@ -36,7 +36,7 @@ export const STATUTORY_RULE_CATALOG: Record<
     actNameEn: 'Model Tenancy Act, 2021 (Central Benchmark)',
     actNameHi: 'मॉडल टेनेंसी एक्ट, 2021 (केंद्रीय मानक)',
     summaryEn:
-      "Sets a 2-month residential security deposit benchmark and restricts exit deductions beyond normal wear-and-tear, subject to state enactment (for example, Karnataka has not enacted a 2-month cap).",
+      'Sets a 2-month residential security deposit benchmark and restricts exit deductions beyond normal wear-and-tear, subject to state enactment (for example, Karnataka has not enacted a 2-month cap).',
     summaryHi:
       'आवासीय किराये में 2 महीने के सिक्योरिटी डिपॉजिट और सामान्य टूट-फूट छोड़कर केवल वास्तविक मरम्मत कटौती का केंद्रीय मानक सुझाता है; यह राज्य स्तर पर लागू होने के अधीन है (जैसे कर्नाटक में 2-माह सीमा कानूनन लागू नहीं है)।',
   },

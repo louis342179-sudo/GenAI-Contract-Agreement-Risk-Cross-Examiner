@@ -18,11 +18,14 @@ export function evaluateMissingProtections(
   const items: MissingProtectionItem[] = [];
 
   if (contractType === 'rental_lease') {
-    // 1. Missing explicit deposit refund timeline (e.g. 15-30 days)
-    const hasRefundTimelineNumber =
-      (lower.includes('refund') || lower.includes('return') || lower.includes('deposit')) &&
-      (lower.includes('days') || lower.includes('within') || lower.includes('week') || lower.includes('month'));
-    if (!hasRefundTimelineNumber) {
+    // 1. Missing explicit deposit refund timeline (e.g. 15-30 days near deposit refund/return)
+    const hasRefundTimeline =
+      /deposit[^.\n]{0,80}(?:refund|return|repay|repaid|handover)[^.\n]{0,60}(?:days|week|month|hours)|(?:refund|return|repay|repaid|handover)[^.\n]{0,60}deposit[^.\n]{0,60}(?:days|week|month|hours)/i.test(
+        maskedText
+      ) ||
+      /security\s+deposit[^.\n]{0,80}(?:within\s+\d+|return|refund)/i.test(maskedText);
+
+    if (!hasRefundTimeline) {
       items.push({
         id: 'missing-deposit-timeline',
         titleEn: 'Missing Deposit Refund Timeline (15–30 Days)',
