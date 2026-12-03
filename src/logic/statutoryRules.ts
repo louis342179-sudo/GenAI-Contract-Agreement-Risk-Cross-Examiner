@@ -24,21 +24,21 @@ export const STATUTORY_RULE_CATALOG: Record<
   },
   CODE_ON_WAGES_2019: {
     ruleId: 'CODE_ON_WAGES_2019',
-    actNameEn: 'Code on Wages, 2019',
-    actNameHi: 'वेतन संहिता, 2019 (Code on Wages)',
+    actNameEn: 'Code on Wages, 2019 (Section 17(2) & Deductions)',
+    actNameHi: 'वेतन संहिता, 2019 (धारा 17(2) एवं कटौती नियम)',
     summaryEn:
-      'Restricts employer deductions or withholding of earned wages strictly to statutorily permitted categories.',
+      'Restricts employer wage deductions strictly to permitted categories. Under Section 17(2) (effective Nov 21, 2025), earned wages upon resignation or termination must be settled within 2 working days.',
     summaryHi:
-      'कमाई गई सैलरी या स्टाइपेंड को रोकने या मनमानी कटौती करने पर रोक लगाता है; केवल कानून द्वारा मान्य कटौतियां ही की जा सकती हैं।',
+      'कमाई गई सैलरी या स्टाइपेंड से मनमानी कटौती पर रोक लगाता है। धारा 17(2) (21 नवंबर 2025 से प्रभावी) के तहत इस्तीफे या समाप्ति पर बकाया वेतन का निपटान 2 कार्यदिवसों के भीतर होना अनिवार्य है।',
   },
   MODEL_TENANCY_2021: {
     ruleId: 'MODEL_TENANCY_2021',
-    actNameEn: 'Model Tenancy Act, 2021',
-    actNameHi: 'मॉडल टेनेंसी एक्ट, 2021',
+    actNameEn: 'Model Tenancy Act, 2021 (Central Benchmark)',
+    actNameHi: 'मॉडल टेनेंसी एक्ट, 2021 (केंद्रीय मानक)',
     summaryEn:
-      "Recommends capping residential security deposits at 2 months' rent and limiting exit deductions to actual documented repairs beyond normal wear-and-tear (subject to state-level adoption and state rent laws).",
+      "Sets a 2-month residential security deposit benchmark and restricts exit deductions beyond normal wear-and-tear, subject to state enactment (for example, Karnataka has not enacted a 2-month cap).",
     summaryHi:
-      'आवासीय किराये में सिक्योरिटी डिपॉजिट को अधिकतम 2 महीने के किराये तक सीमित रखने और निकासी कटौती को सामान्य टूट-फूट छोड़कर केवल वास्तविक मरम्मत खर्च तक रखने की सिफारिश करता है (राज्य कानूनों के अधीन)।',
+      'आवासीय किराये में 2 महीने के सिक्योरिटी डिपॉजिट और सामान्य टूट-फूट छोड़कर केवल वास्तविक मरम्मत कटौती का केंद्रीय मानक सुझाता है; यह राज्य स्तर पर लागू होने के अधीन है (जैसे कर्नाटक में 2-माह सीमा कानूनन लागू नहीं है)।',
   },
   REG_ACT_SEC_17: {
     ruleId: 'REG_ACT_SEC_17',

@@ -97,6 +97,7 @@ export interface SliderTargets {
   targetLockInMonths: number;
   targetNoticeDays: number;
   waiveWageWithholding: boolean;
+  waiveArbitraryDeduction?: boolean;
 }
 
 export interface ScoreBreakdownItem {

@@ -90,4 +90,30 @@ describe('exposureCalculator — deterministic rupee math & risk scoring', () =>
     expect(result.isHighRiskAlert).toBe(false);
     expect(formatINR(200000)).toBe('₹2,00,000');
   });
+
+  it('deduplicates rental lease bondPenaltyINR matching deposit/lock-in/arbitrary cut and toggles waiveArbitraryDeduction', () => {
+    const leaseParams: ContractNumbers = {
+      monthlyAmountINR: 25000,
+      depositMonths: 10,
+      lockInMonths: 11,
+      leaseTermMonths: 14,
+      noticeDays: 30,
+      bondPenaltyINR: 250000, // accidentally duplicated deposit amount
+      arbitraryDeductionINR: 25000,
+      hasPostExitNonCompete: false,
+      hasWageWithholding: false,
+      isRegistered: false,
+    };
+
+    const sliders = getDefaultSlidersForContract('rental_lease', leaseParams);
+    const waivedResult = calculateExposureAndRisk('rental_lease', leaseParams, sliders);
+    expect(waivedResult.worstCaseExposureINR).toBe(500000);
+    expect(waivedResult.negotiatedExposureINR).toBe(75000);
+
+    const keptResult = calculateExposureAndRisk('rental_lease', leaseParams, {
+      ...sliders,
+      waiveArbitraryDeduction: false,
+    });
+    expect(keptResult.negotiatedExposureINR).toBe(100000);
+  });
 });

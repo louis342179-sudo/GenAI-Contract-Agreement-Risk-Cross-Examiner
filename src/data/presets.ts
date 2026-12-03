@@ -24,6 +24,7 @@ Tenant: Ananya Verma (Aadhaar: 4521 8832 1094, Email: ananya.v@example.com)
       targetLockInMonths: 3,
       targetNoticeDays: 30,
       waiveWageWithholding: true,
+      waiveArbitraryDeduction: true,
     },
     fallbackAudit: {
       contractType: 'rental_lease',
@@ -138,6 +139,7 @@ Employer: ApexCode Services Pvt Ltd
       targetLockInMonths: 3,
       targetNoticeDays: 30,
       waiveWageWithholding: true,
+      waiveArbitraryDeduction: true,
     },
     fallbackAudit: {
       contractType: 'employment_bond',
@@ -253,6 +255,7 @@ Company: BrightGrid Analytics Pvt Ltd
       targetLockInMonths: 0,
       targetNoticeDays: 15,
       waiveWageWithholding: true,
+      waiveArbitraryDeduction: true,
     },
     fallbackAudit: {
       contractType: 'internship_agreement',
@@ -309,11 +312,20 @@ export function buildOfflineFallbackResponse(
   hasPhoto: boolean
 ): AuditAIResponse {
   const lower = maskedText.toLowerCase();
+  const hasEmploymentSignals =
+    lower.includes('salary') ||
+    lower.includes('ctc') ||
+    lower.includes('stipend') ||
+    lower.includes('employment') ||
+    lower.includes('probation') ||
+    lower.includes('offer letter') ||
+    lower.includes('house rent allowance');
   const isLease =
-    lower.includes('landlord') ||
-    lower.includes('tenant') ||
-    lower.includes('rent') ||
-    lower.includes('lease');
+    !hasEmploymentSignals &&
+    (lower.includes('landlord') ||
+      lower.includes('tenant') ||
+      lower.includes('rent') ||
+      lower.includes('lease'));
   const isInternship = lower.includes('intern') || lower.includes('stipend');
   const contractType = isLease
     ? 'rental_lease'
@@ -321,16 +333,16 @@ export function buildOfflineFallbackResponse(
       ? 'internship_agreement'
       : 'employment_bond';
 
-  const monthlyAmountINR =
-    extractINRFromRegex(
-      maskedText,
-      /(?:monthly\s+(?:rent|gross\s+salary|salary|stipend)|rent\s+is|stipend\s+of)\D{0,20}(?:₹|rs\.?\s*|inr\s*)([\d,]+)/i
-    ) || 25000;
+  const monthlyAmountINR = extractINRFromRegex(
+    maskedText,
+    /(?:monthly\s+(?:rent|gross\s+salary|salary|stipend)|rent\s+is|stipend\s+of|ctc\s*(?:is|of))\D{0,20}(?:₹|rs\.?\s*|inr\s*)([\d,]+)/i
+  );
 
-  const bondPenaltyINR = extractINRFromRegex(
+  const rawBondPenaltyINR = extractINRFromRegex(
     maskedText,
     /(?:bond|penalty|forfeit|liquidated)[^₹\n]{0,40}(?:₹|rs\.?\s*|inr\s*)([\d,]+)/i
   );
+  const bondPenaltyINR = isLease ? 0 : rawBondPenaltyINR;
 
   const depositMonthsMatch = /(\d+)\s*months?['’]?\s*(?:rent\s+)?(?:security\s+)?deposit|security\s+deposit[^\n]{0,40}\((\d+)\s*months?/i.exec(
     maskedText

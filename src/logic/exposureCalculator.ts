@@ -12,15 +12,40 @@ function nonNeg(value: number): number {
   return Math.max(0, value);
 }
 
-export function sanitizeContractNumbers(raw: ContractNumbers): ContractNumbers {
+export function sanitizeContractNumbers(
+  raw: ContractNumbers,
+  contractType?: ContractType
+): ContractNumbers {
+  const monthlyAmountINR = nonNeg(raw.monthlyAmountINR);
+  const depositMonths = nonNeg(raw.depositMonths);
+  const lockInMonths = nonNeg(raw.lockInMonths);
+  const leaseTermMonths = nonNeg(raw.leaseTermMonths);
+  const noticeDays = nonNeg(raw.noticeDays);
+  const arbitraryDeductionINR = nonNeg(raw.arbitraryDeductionINR);
+  let bondPenaltyINR = nonNeg(raw.bondPenaltyINR);
+
+  if (contractType === 'rental_lease' && bondPenaltyINR > 0) {
+    const depositTotal = Math.round(monthlyAmountINR * depositMonths);
+    const fullLockInTotal = Math.round(monthlyAmountINR * lockInMonths);
+    const remLockInTotal = Math.round(monthlyAmountINR * Math.max(0, lockInMonths - 3));
+    if (
+      bondPenaltyINR === depositTotal ||
+      bondPenaltyINR === fullLockInTotal ||
+      bondPenaltyINR === remLockInTotal ||
+      (arbitraryDeductionINR > 0 && bondPenaltyINR === arbitraryDeductionINR)
+    ) {
+      bondPenaltyINR = 0;
+    }
+  }
+
   return {
-    monthlyAmountINR: nonNeg(raw.monthlyAmountINR),
-    depositMonths: nonNeg(raw.depositMonths),
-    lockInMonths: nonNeg(raw.lockInMonths),
-    leaseTermMonths: nonNeg(raw.leaseTermMonths),
-    noticeDays: nonNeg(raw.noticeDays),
-    bondPenaltyINR: nonNeg(raw.bondPenaltyINR),
-    arbitraryDeductionINR: nonNeg(raw.arbitraryDeductionINR),
+    monthlyAmountINR,
+    depositMonths,
+    lockInMonths,
+    leaseTermMonths,
+    noticeDays,
+    bondPenaltyINR,
+    arbitraryDeductionINR,
     hasPostExitNonCompete: Boolean(raw.hasPostExitNonCompete),
     hasWageWithholding: Boolean(raw.hasWageWithholding),
     isRegistered: Boolean(raw.isRegistered),
@@ -32,13 +57,14 @@ export function calculateExposureAndRisk(
   rawNumbers: ContractNumbers,
   rawSliders: SliderTargets
 ): ExposureResult {
-  const n = sanitizeContractNumbers(rawNumbers);
+  const n = sanitizeContractNumbers(rawNumbers, contractType);
   const simulatedExitMonth = nonNeg(rawSliders.simulatedExitMonth);
   const targetDepositMonths = nonNeg(rawSliders.targetDepositMonths);
   const targetBondCapINR = nonNeg(rawSliders.targetBondCapINR);
   const targetLockInMonths = nonNeg(rawSliders.targetLockInMonths);
   const targetNoticeDays = nonNeg(rawSliders.targetNoticeDays);
   const waiveWageWithholding = Boolean(rawSliders.waiveWageWithholding);
+  const waiveArbitraryDeduction = rawSliders.waiveArbitraryDeduction ?? true;
 
   // Worst-case deterministic formulas
   const upfrontLockupINR = Math.round(n.monthlyAmountINR * n.depositMonths);
@@ -59,8 +85,11 @@ export function calculateExposureAndRisk(
     Math.max(0, targetLockInMonths - simulatedExitMonth) * n.monthlyAmountINR
   );
   const negotiatedNoticeINR = Math.round((n.monthlyAmountINR / 30) * targetNoticeDays);
+  const negotiatedDeductionINR = waiveArbitraryDeduction ? 0 : n.arbitraryDeductionINR;
   const negotiatedBondINR = Math.round(
-    targetBondCapINR + (waiveWageWithholding ? 0 : n.hasWageWithholding ? n.monthlyAmountINR : 0)
+    targetBondCapINR +
+      negotiatedDeductionINR +
+      (waiveWageWithholding ? 0 : n.hasWageWithholding ? n.monthlyAmountINR : 0)
   );
   const negotiatedExposureINR =
     negotiatedDepositINR + negotiatedLockInINR + negotiatedNoticeINR + negotiatedBondINR;
@@ -72,7 +101,7 @@ export function calculateExposureAndRisk(
     noticeShortfallINR + (n.hasWageWithholding ? Math.round(n.monthlyAmountINR) : 0);
 
   const negDepositLockINR = negotiatedDepositINR + negotiatedLockInINR;
-  const negBondDeductINR = Math.round(targetBondCapINR);
+  const negBondDeductINR = Math.round(targetBondCapINR + negotiatedDeductionINR);
   const negNoticeWithheldINR =
     negotiatedNoticeINR +
     (waiveWageWithholding ? 0 : n.hasWageWithholding ? Math.round(n.monthlyAmountINR) : 0);
@@ -243,6 +272,7 @@ export function getDefaultSlidersForContract(
       targetLockInMonths: Math.min(3, params.lockInMonths),
       targetNoticeDays: Math.min(30, params.noticeDays),
       waiveWageWithholding: true,
+      waiveArbitraryDeduction: true,
     };
   }
   return {
@@ -252,5 +282,6 @@ export function getDefaultSlidersForContract(
     targetLockInMonths: Math.min(3, params.lockInMonths),
     targetNoticeDays: Math.min(30, params.noticeDays),
     waiveWageWithholding: true,
+    waiveArbitraryDeduction: true,
   };
 }

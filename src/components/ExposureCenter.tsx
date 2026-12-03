@@ -26,6 +26,7 @@ interface ExposureCenterProps {
   onChangeSliders: (next: SliderTargets) => void;
   onResetSliders: () => void;
   onChangeParams: (next: ContractNumbers) => void;
+  isEmpty?: boolean;
 }
 
 export function ExposureCenter({
@@ -37,11 +38,54 @@ export function ExposureCenter({
   onChangeSliders,
   onResetSliders,
   onChangeParams,
+  isEmpty = false,
 }: ExposureCenterProps) {
   const [showVerifyParams, setShowVerifyParams] = useState(false);
   const isHi = language === 'hi';
+
+  if (isEmpty) {
+    return (
+      <section
+        aria-labelledby="zone-2-heading"
+        className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 flex flex-col gap-4"
+      >
+        <div>
+          <h2 id="zone-2-heading" className="text-base font-bold text-slate-900">
+            {isHi
+              ? '2. रुपये में जोखिम और व्हाट-इफ सिम्युलेटर'
+              : '2. Rupee Exposure & What-If Simulator'}
+          </h2>
+          <p className="text-xs text-slate-600 mt-0.5">
+            {isHi
+              ? 'बेहतर शर्तें जांचने पर टाइपस्क्रिप्ट गणित तुरंत अपडेट होता है।'
+              : 'Pure TypeScript math updates instantly as you test safer terms.'}
+          </p>
+        </div>
+        <div className="border border-dashed border-slate-300 rounded-lg p-6 text-center bg-slate-50/70">
+          <p className="text-xs font-semibold text-slate-800">
+            {isHi ? 'अभी कोई अनुबंध लोड नहीं है' : 'No contract loaded for simulation'}
+          </p>
+          <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+            {isHi
+              ? 'रुपये में जोखिम और बचत स्लाइडर देखने के लिए ऊपर से कोई नमूना चुनें या बाईं ओर अनुबंध पेस्ट करके AI ऑडिट चलाएं।'
+              : 'Pick a sample preset or paste your contract and click Run AI Audit to compute rupee exposure and test What-If negotiation sliders.'}
+          </p>
+        </div>
+      </section>
+    );
+  }
+
   const maxExitMonths = Math.max(12, params.lockInMonths, params.leaseTermMonths);
+  const maxDepositMonths = Math.max(10, params.depositMonths);
+  const maxLockInMonths = Math.max(24, params.lockInMonths);
+  const maxNoticeDays = Math.max(90, params.noticeDays);
+
+  const showDepositCapSlider = contractType === 'rental_lease' || params.depositMonths > 0;
   const showBondCapSlider = contractType !== 'rental_lease' || params.bondPenaltyINR > 0;
+  const showLockInSlider = params.lockInMonths > 0;
+  const showWageUnblockCheckbox =
+    contractType !== 'rental_lease' && params.hasWageWithholding;
+  const showDeductionWaiverCheckbox = params.arbitraryDeductionINR > 0;
 
   const chartMax = Math.max(exposure.worstCaseExposureINR, exposure.negotiatedExposureINR, 1000);
   const svgBarMaxWidth = 360;
@@ -332,30 +376,32 @@ export function ExposureCenter({
             />
           </div>
 
-          {/* Target Deposit Months */}
-          <div>
-            <div className="flex justify-between text-xs mb-1">
-              <label htmlFor="slider-deposit-months" className="font-medium text-slate-700">
-                {isHi ? 'लक्ष्य डिपॉजिट सीमा (माह)' : 'Target Deposit Cap (Months)'}
-              </label>
-              <span className="font-mono font-semibold tabular-nums text-slate-900">
-                {sliders.targetDepositMonths} {isHi ? 'माह' : 'mo'} ({formatINR(exposure.negotiatedDepositINR)})
-              </span>
+          {/* Target Deposit Months (shown only for rental leases or when depositMonths > 0) */}
+          {showDepositCapSlider && (
+            <div>
+              <div className="flex justify-between text-xs mb-1">
+                <label htmlFor="slider-deposit-months" className="font-medium text-slate-700">
+                  {isHi ? 'लक्ष्य डिपॉजिट सीमा (माह)' : 'Target Deposit Cap (Months)'}
+                </label>
+                <span className="font-mono font-semibold tabular-nums text-slate-900">
+                  {sliders.targetDepositMonths} {isHi ? 'माह' : 'mo'} ({formatINR(exposure.negotiatedDepositINR)})
+                </span>
+              </div>
+              <input
+                id="slider-deposit-months"
+                type="range"
+                min={0}
+                max={maxDepositMonths}
+                step={1}
+                value={Math.min(sliders.targetDepositMonths, maxDepositMonths)}
+                aria-label={isHi ? 'लक्ष्य डिपॉजिट सीमा महीनों में' : 'Target Deposit Cap in Months'}
+                onChange={(e) =>
+                  onChangeSliders({ ...sliders, targetDepositMonths: Number(e.target.value) })
+                }
+                className="w-full cursor-pointer"
+              />
             </div>
-            <input
-              id="slider-deposit-months"
-              type="range"
-              min={0}
-              max={10}
-              step={1}
-              value={sliders.targetDepositMonths}
-              aria-label={isHi ? 'लक्ष्य डिपॉजिट सीमा महीनों में' : 'Target Deposit Cap in Months'}
-              onChange={(e) =>
-                onChangeSliders({ ...sliders, targetDepositMonths: Number(e.target.value) })
-              }
-              className="w-full cursor-pointer"
-            />
-          </div>
+          )}
 
           {/* Target Bond Cap (hidden on rental leases when bond penalty is ₹0) */}
           {showBondCapSlider && (
@@ -385,30 +431,32 @@ export function ExposureCenter({
           )}
 
           {/* Target Lock-in & Notice Days */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <div className="flex justify-between text-xs mb-1">
-                <label htmlFor="slider-lockin-months" className="font-medium text-slate-700">
-                  {isHi ? 'लक्ष्य लॉक-इन' : 'Target Lock-In'}
-                </label>
-                <span className="font-mono font-semibold tabular-nums text-slate-900">
-                  {sliders.targetLockInMonths} {isHi ? 'माह' : 'mo'}
-                </span>
+          <div className={`grid grid-cols-1 ${showLockInSlider ? 'sm:grid-cols-2' : ''} gap-3`}>
+            {showLockInSlider && (
+              <div>
+                <div className="flex justify-between text-xs mb-1">
+                  <label htmlFor="slider-lockin-months" className="font-medium text-slate-700">
+                    {isHi ? 'लक्ष्य लॉक-इन' : 'Target Lock-In'}
+                  </label>
+                  <span className="font-mono font-semibold tabular-nums text-slate-900">
+                    {sliders.targetLockInMonths} {isHi ? 'माह' : 'mo'}
+                  </span>
+                </div>
+                <input
+                  id="slider-lockin-months"
+                  type="range"
+                  min={0}
+                  max={maxLockInMonths}
+                  step={1}
+                  value={Math.min(sliders.targetLockInMonths, maxLockInMonths)}
+                  aria-label={isHi ? 'लक्ष्य लॉक-इन महीने' : 'Target Lock-In Months'}
+                  onChange={(e) =>
+                    onChangeSliders({ ...sliders, targetLockInMonths: Number(e.target.value) })
+                  }
+                  className="w-full cursor-pointer"
+                />
               </div>
-              <input
-                id="slider-lockin-months"
-                type="range"
-                min={0}
-                max={24}
-                step={1}
-                value={sliders.targetLockInMonths}
-                aria-label={isHi ? 'लक्ष्य लॉक-इन महीने' : 'Target Lock-In Months'}
-                onChange={(e) =>
-                  onChangeSliders({ ...sliders, targetLockInMonths: Number(e.target.value) })
-                }
-                className="w-full cursor-pointer"
-              />
-            </div>
+            )}
 
             <div>
               <div className="flex justify-between text-xs mb-1">
@@ -423,9 +471,9 @@ export function ExposureCenter({
                 id="slider-notice-days"
                 type="range"
                 min={0}
-                max={90}
+                max={maxNoticeDays}
                 step={5}
-                value={sliders.targetNoticeDays}
+                value={Math.min(sliders.targetNoticeDays, maxNoticeDays)}
                 aria-label={isHi ? 'लक्ष्य नोटिस अवधि दिनों में' : 'Target Notice Period in Days'}
                 onChange={(e) =>
                   onChangeSliders({ ...sliders, targetNoticeDays: Number(e.target.value) })
@@ -435,25 +483,51 @@ export function ExposureCenter({
             </div>
           </div>
 
-          {/* Unblock Exit Salary Checkbox */}
-          <label className="flex items-center gap-2.5 text-xs font-medium text-slate-800 cursor-pointer pt-1">
-            <input
-              type="checkbox"
-              checked={sliders.waiveWageWithholding}
-              aria-label={
-                isHi ? 'एग्जिट सैलरी या स्टाइपेंड रोकना बंद करें' : 'Unblock Exit Salary or Stipend'
-              }
-              onChange={(e) =>
-                onChangeSliders({ ...sliders, waiveWageWithholding: e.target.checked })
-              }
-              className="w-4 h-4 rounded border-slate-300 text-emerald-800"
-            />
-            <span>
-              {isHi
-                ? 'एग्जिट सैलरी / स्टाइपेंड अनब्लॉक करें (वेतन रोक हटाएं)'
-                : 'Unblock Exit Salary / Stipend (waive salary withholding)'}
-            </span>
-          </label>
+          {/* Unblock Exit Salary Checkbox (context-aware) */}
+          {showWageUnblockCheckbox && (
+            <label className="flex items-center gap-2.5 text-xs font-medium text-slate-800 cursor-pointer pt-1">
+              <input
+                type="checkbox"
+                checked={sliders.waiveWageWithholding}
+                aria-label={
+                  isHi
+                    ? 'एग्जिट सैलरी या स्टाइपेंड रोकना बंद करें'
+                    : 'Unblock Exit Salary or Stipend'
+                }
+                onChange={(e) =>
+                  onChangeSliders({ ...sliders, waiveWageWithholding: e.target.checked })
+                }
+                className="w-4 h-4 rounded border-slate-300 text-emerald-800"
+              />
+              <span>
+                {isHi
+                  ? 'एग्जिट सैलरी / स्टाइपेंड अनब्लॉक करें (वेतन रोक हटाएं)'
+                  : 'Unblock Exit Salary / Stipend (waive salary withholding)'}
+              </span>
+            </label>
+          )}
+
+          {/* Waive Flat Exit Deduction Checkbox (context-aware) */}
+          {showDeductionWaiverCheckbox && (
+            <label className="flex items-center gap-2.5 text-xs font-medium text-slate-800 cursor-pointer pt-1">
+              <input
+                type="checkbox"
+                checked={sliders.waiveArbitraryDeduction ?? true}
+                aria-label={
+                  isHi ? 'तय एग्जिट कटौती माफ़ करें' : 'Waive Flat Exit Deduction'
+                }
+                onChange={(e) =>
+                  onChangeSliders({ ...sliders, waiveArbitraryDeduction: e.target.checked })
+                }
+                className="w-4 h-4 rounded border-slate-300 text-emerald-800"
+              />
+              <span>
+                {isHi
+                  ? `तय एग्जिट कटौती माफ़ करें (${formatINR(params.arbitraryDeductionINR)} हटाएं)`
+                  : `Waive Flat Exit Deduction (remove ${formatINR(params.arbitraryDeductionINR)} cut)`}
+              </span>
+            </label>
+          )}
         </div>
       </div>
 

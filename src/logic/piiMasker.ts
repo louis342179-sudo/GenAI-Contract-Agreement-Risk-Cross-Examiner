@@ -60,19 +60,25 @@ export function maskIndianPii(inputText: string): MaskingResult {
   const emailRegex = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g;
   maskedText = maskedText.replace(emailRegex, (match) => registerToken(match, 'EMAIL'));
 
-  // 2. PAN Card (5 letters, 4 digits, 1 letter)
-  const panRegex = /\b[A-Z]{5}[0-9]{4}[A-Z]\b/g;
-  maskedText = maskedText.replace(panRegex, (match) => registerToken(match, 'PAN'));
+  // 2. PAN Card: strict uppercase OR case-insensitive when explicitly preceded by "PAN"
+  const labeledPanRegex = /(\bPAN\b[\s:#-]*)([A-Za-z]{5}[0-9]{4}[A-Za-z])\b/gi;
+  maskedText = maskedText.replace(
+    labeledPanRegex,
+    (_full, prefix: string, pan: string) => `${prefix}${registerToken(pan, 'PAN')}`
+  );
+  const strictPanRegex = /\b[A-Z]{5}[0-9]{4}[A-Z]\b/g;
+  maskedText = maskedText.replace(strictPanRegex, (match) => registerToken(match, 'PAN'));
 
-  // 3. Aadhaar (12 digits starting 2-9, optional spaces/hyphens)
-  const aadhaarRegex = /\b[2-9]\d{3}[\s-]?\d{4}[\s-]?\d{4}\b/g;
-  maskedText = maskedText.replace(aadhaarRegex, (match) => registerToken(match, 'AADHAAR'));
-
-  // 4. Indian Mobile (+91 optional, 10 digits starting 6-9)
-  const phoneRegex = /(^|[^\d])((?:\+91[\s-]?)?[6-9]\d{4}[\s-]?\d{5})\b/g;
+  // 3. Indian Mobile (+91 / 0 optional, 10 digits starting 6-9; run BEFORE Aadhaar so +919845122334 never becomes Aadhaar)
+  const phoneRegex =
+    /(^|[^\d])((?:\+91[\s-]?)?0?[6-9](?:[\s-]?\d){9})(?!\d)/g;
   maskedText = maskedText.replace(phoneRegex, (_full, prefix: string, phone: string) => {
     return `${prefix}${registerToken(phone, 'PHONE')}`;
   });
+
+  // 4. Aadhaar (12 digits starting 2-9, optional spaces/hyphens)
+  const aadhaarRegex = /\b[2-9]\d{3}[\s-]?\d{4}[\s-]?\d{4}\b/g;
+  maskedText = maskedText.replace(aadhaarRegex, (match) => registerToken(match, 'AADHAAR'));
 
   // 5. UPI ID (handle without dot-TLD, allowing trailing sentence punctuation)
   const upiRegex = /\b[a-zA-Z0-9._-]{2,}@[a-zA-Z0-9]{2,}\b(?!\.[A-Za-z0-9]{2,})/g;

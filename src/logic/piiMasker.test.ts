@@ -55,4 +55,21 @@ Monthly rent is ₹25,000. Security deposit is ₹2,50,000. Training bond is ₹
     expect(segments.filter((s) => s.isToken).map((s) => s.tokenType)).toEqual(['PAN', 'UPI']);
     expect(segments.map((s) => s.text).join('')).toContain('₹2,00,000');
   });
+
+  it('masks compact +919845122334 as PHONE (not Aadhaar), hyphenated/0-prefixed phones, and labeled lowercase PAN', () => {
+    const sample =
+      'Mobile: +919845122334, alt: +91-98451-11223, zero-prefix: 09876543210, PAN: bnzpr4412k, Aadhaar: 452188321094.';
+    const result = maskIndianPii(sample);
+
+    expect(result.countsByType.PHONE).toBe(3);
+    expect(result.countsByType.PAN).toBe(1);
+    expect(result.countsByType.AADHAAR).toBe(1);
+    expect(result.maskedText).toContain('[PHONE_1]');
+    expect(result.maskedText).toContain('[PHONE_2]');
+    expect(result.maskedText).toContain('[PHONE_3]');
+    expect(result.maskedText).toContain('[PAN_1]');
+    expect(result.maskedText).toContain('[AADHAAR_1]');
+    expect(result.maskedText).not.toContain('9845122334');
+    expect(result.maskedText).not.toContain('bnzpr4412k');
+  });
 });

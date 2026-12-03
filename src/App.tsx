@@ -33,6 +33,13 @@ const ALLOWED_MIME_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
 
 const INITIAL_PRESET = PRESET_CONTRACTS[0];
 
+interface BilingualMessage {
+  en: string;
+  hi: string;
+}
+
+const AUDIT_TIMEOUT_MS = 25_000;
+
 export default function App() {
   const [language, setLanguage] = useState<LanguageCode>('en');
   const [activePresetId, setActivePresetId] = useState<string | null>(INITIAL_PRESET.id);
@@ -43,7 +50,7 @@ export default function App() {
   const [imageMimeType, setImageMimeType] = useState<
     'image/png' | 'image/jpeg' | 'image/webp' | undefined
   >(undefined);
-  const [imageError, setImageError] = useState<string | null>(null);
+  const [imageError, setImageError] = useState<BilingualMessage | null>(null);
 
   const [audit, setAudit] = useState<AuditAIResponse>(INITIAL_PRESET.fallbackAudit);
   const [params, setParams] = useState<ContractNumbers>(
@@ -58,13 +65,13 @@ export default function App() {
     modelUsed: 'Deterministic Local Engine',
   });
   const [isAuditing, setIsAuditing] = useState(false);
-  const [apiError, setApiError] = useState<string | null>(null);
+  const [apiError, setApiError] = useState<BilingualMessage | null>(null);
   const [geminiKeyMissing, setGeminiKeyMissing] = useState(false);
   const [fallbackActive, setFallbackActive] = useState(false);
 
   const auditSeqRef = useRef(0);
   const healthGeminiRef = useRef<boolean | null>(null);
-  const textDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const zone2Ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let active = true;
@@ -87,12 +94,10 @@ export default function App() {
 
     return () => {
       active = false;
-      if (textDebounceRef.current) {
-        clearTimeout(textDebounceRef.current);
-      }
     };
   }, []);
 
+  const isInputEmpty = rawText.trim().length === 0 && !imageBase64;
   const maskingResult = useMemo(() => maskIndianPii(rawText), [rawText]);
 
   const exposure = useMemo(
@@ -105,11 +110,18 @@ export default function App() {
     [audit.contractType, params]
   );
 
+  const scrollMobileToResults = () => {
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      zone2Ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
   const executeAudit = async (options: {
     textToMask: string;
     imgBase64?: string;
     imgMime?: 'image/png' | 'image/jpeg' | 'image/webp';
     preset?: PresetContract | null;
+    scrollOnComplete?: boolean;
   }) => {
     const seqId = ++auditSeqRef.current;
     const localMask = maskIndianPii(options.textToMask);
@@ -141,11 +153,12 @@ export default function App() {
           cacheStatus: 'HIT',
         });
         setIsAuditing(false);
+        if (options.scrollOnComplete) scrollMobileToResults();
         return;
       }
 
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 10_000);
+      const timeoutId = setTimeout(() => controller.abort(), AUDIT_TIMEOUT_MS);
       let response: Response | null = null;
       let fetchError: unknown = null;
 
@@ -182,15 +195,23 @@ export default function App() {
           );
           setMeta(json.meta);
           setIsAuditing(false);
+          if (options.scrollOnComplete) scrollMobileToResults();
           return;
         }
       }
 
       let isMissingKeyError = false;
-      let fallbackMessage =
+      let fallbackMessage: BilingualMessage =
         healthGeminiRef.current === true
-          ? 'Live Gemini audit failed. Using local deterministic audit mode.'
-          : 'Live Gemini audit unavailable. Using local deterministic audit mode.';
+          ? {
+              en: 'Live Gemini audit failed. Using local deterministic audit mode.',
+              hi: 'लाइव जेमिनी ऑडिट विफल रहा। स्थानीय नियम-आधारित ऑडिट मोड सक्रिय है।',
+            }
+          : {
+              en: 'Live Gemini audit unavailable. Using local deterministic audit mode.',
+              hi: 'लाइव जेमिनी ऑडिट उपलब्ध नहीं है। स्थानीय नियम-आधारित ऑडिट मोड सक्रिय है।',
+            };
+
       if (response) {
         try {
           const errBody = (await response.json()) as {
@@ -200,24 +221,52 @@ export default function App() {
           };
           if (errBody.errorCode === 'MISSING_API_KEY') {
             isMissingKeyError = true;
-            fallbackMessage = errBody.message || 'Live Gemini Key Missing — Demo Fallback Active.';
+            fallbackMessage = {
+              en: errBody.message || 'Live Gemini Key Missing — Demo Fallback Active.',
+              hi: 'लाइव जेमिनी कुंजी अनुपलब्ध — डेमो फ़ॉलबैक सक्रिय।',
+            };
+          } else if (errBody.errorCode === 'RATE_LIMITED') {
+            fallbackMessage = {
+              en: errBody.message || 'Gemini API is rate-limited right now. Using local deterministic audit mode.',
+              hi: 'जेमिनी API अभी सीमित है। स्थानीय नियम-आधारित ऑडिट मोड का उपयोग हो रहा है।',
+            };
           } else if (errBody.message) {
-            fallbackMessage = errBody.details
-              ? `${errBody.message} (${errBody.details})`
+            let cleanDetails = errBody.details?.trim() ?? '';
+            if (cleanDetails.startsWith('{')) {
+              try {
+                const parsedDetails = JSON.parse(cleanDetails) as { error?: { message?: string } };
+                if (parsedDetails.error?.message) {
+                  cleanDetails = parsedDetails.error.message;
+                }
+              } catch {
+                // Keep plain details string
+              }
+            }
+            const detailText = cleanDetails
+              ? `${errBody.message} (${cleanDetails})`
               : errBody.message;
+            fallbackMessage = {
+              en: detailText,
+              hi: 'लाइव जेमिनी ऑडिट अस्थायी रूप से अनुपलब्ध है — स्थानीय नियम-आधारित ऑडिट मोड सक्रिय है।',
+            };
           }
         } catch {
           // Ignore non-JSON error body
         }
       } else if (fetchError) {
         if (fetchError instanceof Error && fetchError.name === 'AbortError') {
-          fallbackMessage =
-            'Live Gemini audit timed out after 10s. Using local deterministic audit mode.';
+          fallbackMessage = {
+            en: 'Live Gemini audit timed out after 25s. Using local deterministic audit mode.',
+            hi: '25 सेकंड के बाद लाइव जेमिनी ऑडिट समय समाप्त हो गया। स्थानीय नियम-आधारित ऑडिट मोड सक्रिय है।',
+          };
         } else {
           const reasonMsg =
             fetchError instanceof Error ? fetchError.message : String(fetchError);
           if (reasonMsg) {
-            fallbackMessage = `Unable to reach /api/audit (${reasonMsg}). Using local deterministic audit mode.`;
+            fallbackMessage = {
+              en: `Unable to reach /api/audit (${reasonMsg}). Using local deterministic audit mode.`,
+              hi: `/api/audit तक पहुँच नहीं हो सकी (${reasonMsg})। स्थानीय ऑडिट मोड सक्रिय है।`,
+            };
           }
         }
       }
@@ -245,9 +294,10 @@ export default function App() {
         latencyMs: Math.max(1, Math.round(performance.now() - clientStart)),
         cacheStatus: 'LOCAL',
         modelUsed: 'Deterministic Local Engine',
-        fallbackReason: fallbackMessage,
+        fallbackReason: fallbackMessage.en,
       });
       setApiError(fallbackMessage);
+      if (options.scrollOnComplete) scrollMobileToResults();
     } finally {
       if (auditSeqRef.current === seqId) {
         setIsAuditing(false);
@@ -255,17 +305,22 @@ export default function App() {
     }
   };
 
+  const resetToEmptyState = () => {
+    auditSeqRef.current += 1;
+    setIsAuditing(false);
+    setApiError(null);
+    setImageError(null);
+    setFallbackActive(false);
+  };
+
   const handleSelectPreset = (preset: PresetContract) => {
-    if (textDebounceRef.current) {
-      clearTimeout(textDebounceRef.current);
-      textDebounceRef.current = null;
-    }
     setActivePresetId(preset.id);
     setRawText(preset.rawText);
     setAudit(preset.fallbackAudit);
     setParams(preset.fallbackAudit.aiEstimateParams);
     setSliders(preset.defaultSliders);
     setApiError(null);
+    setImageError(null);
 
     void executeAudit({
       textToMask: preset.rawText,
@@ -281,31 +336,25 @@ export default function App() {
     setActivePresetId(matchingPreset ? matchingPreset.id : null);
     setApiError(null);
 
-    if (textDebounceRef.current) {
-      clearTimeout(textDebounceRef.current);
-      textDebounceRef.current = null;
-    }
-
-    if (nextText.trim().length > 0 || imageBase64) {
-      textDebounceRef.current = setTimeout(() => {
-        void executeAudit({
-          textToMask: nextText,
-          imgBase64: imageBase64,
-          imgMime: imageMimeType,
-          preset: matchingPreset,
-        });
-      }, 1200);
+    if (nextText.trim().length === 0 && !imageBase64) {
+      resetToEmptyState();
     }
   };
 
   const handleUploadImage = (file: File) => {
     setImageError(null);
     if (!ALLOWED_MIME_TYPES.has(file.type)) {
-      setImageError('Please upload a PNG, JPG, or WebP image.');
+      setImageError({
+        en: 'Please upload a PNG, JPG, or WebP image.',
+        hi: 'कृपया PNG, JPG या WebP छवि अपलोड करें।',
+      });
       return;
     }
     if (file.size > MAX_IMAGE_BYTES) {
-      setImageError('Image exceeds 2 MB limit. Please crop the clause screenshot and retry.');
+      setImageError({
+        en: 'Image exceeds 2 MB limit. Please crop the clause screenshot and retry.',
+        hi: 'छवि 2 MB सीमा से बड़ी है। कृपया क्लॉज़ स्क्रीनशॉट क्रॉप करके पुनः प्रयास करें।',
+      });
       return;
     }
 
@@ -315,7 +364,10 @@ export default function App() {
       const dataUrl = typeof reader.result === 'string' ? reader.result : '';
       const commaIdx = dataUrl.indexOf(',');
       if (commaIdx === -1) {
-        setImageError('Could not read selected image file.');
+        setImageError({
+          en: 'Could not read selected image file.',
+          hi: 'चयनित छवि फ़ाइल पढ़ी नहीं जा सकी।',
+        });
         return;
       }
       const nextBase64 = dataUrl.slice(commaIdx + 1);
@@ -323,10 +375,6 @@ export default function App() {
       setImageBase64(nextBase64);
       setImageMimeType(mimeType);
 
-      if (textDebounceRef.current) {
-        clearTimeout(textDebounceRef.current);
-        textDebounceRef.current = null;
-      }
       const matchedPreset = PRESET_CONTRACTS.find((p) => p.id === activePresetId) ?? null;
       void executeAudit({
         textToMask: rawText,
@@ -336,7 +384,10 @@ export default function App() {
       });
     };
     reader.onerror = () => {
-      setImageError('Failed to read image file.');
+      setImageError({
+        en: 'Failed to read image file.',
+        hi: 'छवि फ़ाइल पढ़ने में विफल।',
+      });
     };
     reader.readAsDataURL(file);
   };
@@ -346,6 +397,9 @@ export default function App() {
     setImageBase64(undefined);
     setImageMimeType(undefined);
     setImageError(null);
+    if (rawText.trim().length === 0) {
+      resetToEmptyState();
+    }
   };
 
   const handleResetSliders = () => {
@@ -353,21 +407,20 @@ export default function App() {
   };
 
   const handleRunAudit = () => {
-    if (textDebounceRef.current) {
-      clearTimeout(textDebounceRef.current);
-      textDebounceRef.current = null;
-    }
     const matchedPreset = PRESET_CONTRACTS.find((p) => p.id === activePresetId) ?? null;
     void executeAudit({
       textToMask: rawText,
       imgBase64: imageBase64,
       imgMime: imageMimeType,
       preset: matchedPreset,
+      scrollOnComplete: true,
     });
   };
 
   const isHi = language === 'hi';
-  const showWarningBanner = !isAuditing && (geminiKeyMissing || fallbackActive);
+  const localizedApiError = apiError ? (isHi ? apiError.hi : apiError.en) : null;
+  const localizedImageError = imageError ? (isHi ? imageError.hi : imageError.en) : null;
+  const showWarningBanner = !isAuditing && !isInputEmpty && (geminiKeyMissing || fallbackActive);
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
@@ -397,7 +450,7 @@ export default function App() {
                   ? isHi
                     ? 'लाइव जेमिनी कुंजी अनुपलब्ध — डेमो फ़ॉलबैक सक्रिय (Live Gemini Key Missing — Demo Fallback Active)।'
                     : 'Live Gemini Key Missing — Demo Fallback Active.'
-                  : apiError ||
+                  : localizedApiError ||
                     (isHi
                       ? 'लाइव जेमिनी ऑडिट अस्थायी रूप से अनुपलब्ध — स्थानीय मोड सक्रिय।'
                       : 'Live Gemini audit unavailable — Demo Fallback Active.')}
@@ -426,8 +479,11 @@ export default function App() {
 
       <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-5">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          <div className="lg:col-span-4 min-w-0">
-            <ErrorBoundary panelName="Input & Privacy Shield">
+          <div className="lg:col-span-4 min-w-0 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
+            <ErrorBoundary
+              language={language}
+              panelName={isHi ? 'इनपुट और प्राइवेसी शील्ड' : 'Input & Privacy Shield'}
+            >
               <InputWorkspace
                 language={language}
                 presets={PRESET_CONTRACTS}
@@ -436,19 +492,22 @@ export default function App() {
                 onSelectPreset={handleSelectPreset}
                 onChangeText={handleChangeText}
                 imagePreviewUrl={imagePreviewUrl}
-                imageError={imageError}
+                imageError={localizedImageError}
                 onUploadImage={handleUploadImage}
                 onRemoveImage={handleRemoveImage}
                 maskingResult={maskingResult}
                 onRunAudit={handleRunAudit}
                 isAuditing={isAuditing}
-                apiError={apiError}
+                apiError={localizedApiError}
               />
             </ErrorBoundary>
           </div>
 
-          <div className="lg:col-span-4 min-w-0">
-            <ErrorBoundary panelName="Exposure Simulator">
+          <div ref={zone2Ref} className="lg:col-span-4 min-w-0 lg:sticky lg:top-4">
+            <ErrorBoundary
+              language={language}
+              panelName={isHi ? 'रुपये जोखिम सिम्युलेटर' : 'Exposure Simulator'}
+            >
               <ExposureCenter
                 language={language}
                 contractType={audit.contractType}
@@ -458,12 +517,16 @@ export default function App() {
                 onChangeSliders={setSliders}
                 onResetSliders={handleResetSliders}
                 onChangeParams={setParams}
+                isEmpty={isInputEmpty}
               />
             </ErrorBoundary>
           </div>
 
           <div className="lg:col-span-4 min-w-0">
-            <ErrorBoundary panelName="Audit & Action Plan">
+            <ErrorBoundary
+              language={language}
+              panelName={isHi ? 'ऑडिट और कार्य योजना' : 'Audit & Action Plan'}
+            >
               <AuditActionPanel
                 language={language}
                 audit={audit}
@@ -472,6 +535,7 @@ export default function App() {
                 statutoryRules={statutoryRules}
                 sliders={sliders}
                 maskingResult={maskingResult}
+                isEmpty={isInputEmpty}
               />
             </ErrorBoundary>
           </div>

@@ -119,5 +119,50 @@ describe('UI Component Render Smoke Tests', () => {
     expect(html).toContain('भारतीय संविदा अधिनियम, 1872 (धारा 27)');
     expect(html).toContain('AI अनुमान — केवल मार्गदर्शन के लिए');
     expect(html).toContain('व्हाट्सएप संदेश कॉपी करें');
+    expect(html).toContain('0% AI · स्थानीय नियम');
+    expect(html).toContain('वेतन संहिता, 2019');
+  });
+
+  it('renders clean empty state placeholders in ExposureCenter and AuditActionPanel when isEmpty is true', () => {
+    const preset = PRESET_CONTRACTS[0];
+    const exposure = calculateExposureAndRisk(
+      preset.fallbackAudit.contractType,
+      preset.fallbackAudit.aiEstimateParams,
+      preset.defaultSliders
+    );
+
+    const emptyCenter = renderToStaticMarkup(
+      <ExposureCenter
+        language="en"
+        contractType={preset.fallbackAudit.contractType}
+        params={preset.fallbackAudit.aiEstimateParams}
+        sliders={preset.defaultSliders}
+        exposure={exposure}
+        onChangeSliders={() => {}}
+        onResetSliders={() => {}}
+        onChangeParams={() => {}}
+        isEmpty
+      />
+    );
+    expect(emptyCenter).toContain('No contract loaded for simulation');
+
+    const emptyPanel = renderToStaticMarkup(
+      <AuditActionPanel
+        language="en"
+        audit={preset.fallbackAudit}
+        meta={{
+          mode: 'offline_fallback',
+          latencyMs: 1,
+          cacheStatus: 'LOCAL',
+          modelUsed: 'Deterministic Local Engine',
+        }}
+        exposure={exposure}
+        statutoryRules={[]}
+        sliders={preset.defaultSliders}
+        maskingResult={maskIndianPii('')}
+        isEmpty
+      />
+    );
+    expect(emptyPanel).toContain('Ready for audit findings');
   });
 });
