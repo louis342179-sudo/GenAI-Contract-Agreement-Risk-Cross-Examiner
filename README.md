@@ -16,7 +16,7 @@ Students, interns, freshers, and renters in India routinely face opaque contract
   - `statutoryRules.ts`: Deterministic mapper for Indian statutory context (Indian Contract Act Sec 27 & Sec 74, Code on Wages 2019, Model Tenancy Act 2021, Registration Act 1908 Sec 17(1)(d)).
   - `auditCache.ts`: Deterministic client-side SHA-256 memoization (`sessionStorage` + in-memory cache) so identical masked contract audits return instantaneously across serverless cold starts.
 - **Server-Side AI Handler (`api/audit.ts`, `api/health.ts` & `server.ts`)**:
-  - Uses `@google/genai` (`gemini-2.5-flash`) exclusively on the server side via `process.env.GEMINI_API_KEY`.
+  - Uses `@google/genai` (`gemini-4-hydrogen`) exclusively on the server side via `process.env.GEMINI_API_KEY`.
   - Enforces Gemini structured JSON (`responseSchema`) + Zod validation (`AuditAIResponseSchema`).
   - Includes `Cache-Control: private, no-store` on `/api/audit`, automatic `[2s, 5s]` retry on HTTP 429/503, and a visible `"Live Gemini Key Missing — Demo Fallback Active"` warning banner when `GEMINI_API_KEY` is absent.
 - **3-Zone Workspace (`src/components/`)**:

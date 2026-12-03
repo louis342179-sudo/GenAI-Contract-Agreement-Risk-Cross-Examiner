@@ -1,20 +1,89 @@
 import crypto from 'node:crypto';
 import { GoogleGenAI, Type } from '@google/genai';
 import type { Request, Response } from 'express';
-import {
-  AuditAIResponseSchema,
-  AuditRequestSchema,
-  type AuditAIResponse,
-  type AuditApiResult,
-} from '../src/types/contract.ts';
+import { z } from 'zod';
 
-const MODEL_NAME = 'gemini-2.5-flash';
+const ContractNumbersSchema = z.object({
+  monthlyAmountINR: z.number().min(0),
+  depositMonths: z.number().min(0),
+  lockInMonths: z.number().min(0),
+  leaseTermMonths: z.number().min(0),
+  noticeDays: z.number().min(0),
+  bondPenaltyINR: z.number().min(0),
+  arbitraryDeductionINR: z.number().min(0),
+  hasPostExitNonCompete: z.boolean(),
+  hasWageWithholding: z.boolean(),
+  isRegistered: z.boolean(),
+});
+
+const FlaggedClauseSchema = z.object({
+  id: z.string(),
+  quote: z.string(),
+  ruleId: z.enum([
+    'SEC_27_ICA',
+    'SEC_74_ICA',
+    'CODE_ON_WAGES_2019',
+    'MODEL_TENANCY_2021',
+    'REG_ACT_SEC_17',
+    'GENERAL_FAIRNESS',
+  ]),
+  severity: z.enum(['high', 'medium', 'low']),
+  reasonEn: z.string(),
+  reasonHi: z.string(),
+  counterProposalEn: z.string(),
+  counterProposalHi: z.string(),
+});
+
+const AuditAIResponseSchema = z.object({
+  contractType: z.enum(['rental_lease', 'employment_bond', 'internship_agreement']),
+  inputSafety: z.object({
+    piiTokensDetected: z.boolean(),
+    detectedLanguage: z.enum(['en', 'hi', 'mixed']),
+    photoProvided: z.boolean(),
+  }),
+  aiEstimateParams: ContractNumbersSchema,
+  overallSummary: z.object({
+    en: z.string(),
+    hi: z.string(),
+  }),
+  flaggedClauses: z.array(FlaggedClauseSchema),
+  actionChecklist: z.object({
+    en: z.array(z.string()),
+    hi: z.array(z.string()),
+  }),
+  aiDecisionTrace: z.array(z.string()),
+});
+
+const AuditRequestSchema = z.object({
+  maskedText: z.string().max(30000),
+  imageBase64: z.string().max(2_900_000).optional(),
+  imageMimeType: z.enum(['image/png', 'image/jpeg', 'image/webp']).optional(),
+});
+
+type AuditAIResponse = z.infer<typeof AuditAIResponseSchema>;
+
+interface AuditApiResult {
+  audit: AuditAIResponse;
+  meta: {
+    mode: 'live' | 'offline_fallback';
+    latencyMs: number;
+    cacheStatus: 'HIT' | 'MISS' | 'LOCAL';
+    modelUsed: string;
+  };
+}
+
+const MODEL_CANDIDATES = [
+  'gemini-3.5-flash-lite',
+  'gemini-3.8-flash',
+  'gemini-3-flash-preview',
+] as const;
 const CACHE_TTL_MS = 60_000;
 const RETRY_DELAYS_MS = [2000, 5000];
 
 interface CacheEntry {
   expiresAt: number;
   audit: AuditAIResponse;
+  modelUsed: string;
 }
 
 const memoryCache = new Map<string, CacheEntry>();
@@ -45,8 +114,21 @@ function getHttpStatusFromError(err: unknown): number | undefined {
   if (typeof record.message === 'string') {
     if (record.message.includes('429') || record.message.includes('RESOURCE_EXHAUSTED')) return 429;
     if (record.message.includes('503') || record.message.includes('UNAVAILABLE')) return 503;
+    if (record.message.includes('404') || record.message.includes('NOT_FOUND')) return 404;
+    if (record.message.includes('403') || record.message.includes('PERMISSION_DENIED')) return 403;
+    if (record.message.includes('401') || record.message.includes('UNAUTHENTICATED')) return 401;
   }
   return undefined;
+}
+
+function isModelNotFoundError(err: unknown, status: number | undefined): boolean {
+  if (status === 404) return true;
+  const msg = err instanceof Error ? err.message : String(err ?? '');
+  return (
+    msg.includes('NOT_FOUND') ||
+    msg.toLowerCase().includes('is not found') ||
+    msg.toLowerCase().includes('model not found')
+  );
 }
 
 function sleep(ms: number): Promise<void> {
@@ -206,7 +288,7 @@ export default async function auditHandler(req: Request, res: Response): Promise
         mode: 'live',
         latencyMs: Math.max(1, Date.now() - startMs),
         cacheStatus: 'HIT',
-        modelUsed: MODEL_NAME,
+        modelUsed: cached.modelUsed,
       },
     };
     res.status(200).json(result);
@@ -217,19 +299,13 @@ export default async function auditHandler(req: Request, res: Response): Promise
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY' || apiKey === 'your_key_here') {
     res.status(503).json({
       errorCode: 'MISSING_API_KEY',
-      message: 'GEMINI_API_KEY is not configured on the server.',
+      message: 'Live Gemini Key Missing — Demo Fallback Active.',
+      details: 'GEMINI_API_KEY is not configured in server environment variables.',
     });
     return;
   }
 
-  const ai = new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      headers: {
-        'User-Agent': 'aistudio-build',
-      },
-    },
-  });
+  const ai = new GoogleGenAI({ apiKey });
 
   const parts: Array<{ text: string } | { inlineData: { mimeType: string; data: string } }> = [];
   if (imageBase64 && imageMimeType) {
@@ -246,85 +322,112 @@ export default async function auditHandler(req: Request, res: Response): Promise
   });
 
   let lastError: unknown;
-  for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt += 1) {
-    try {
-      const response = await ai.models.generateContent({
-        model: MODEL_NAME,
-        contents: { parts },
-        config: {
-          systemInstruction: SYSTEM_INSTRUCTION,
-          responseMimeType: 'application/json',
-          responseSchema: GEMINI_RESPONSE_SCHEMA,
-        },
-      });
+  for (const modelName of MODEL_CANDIDATES) {
+    let modelNotFound = false;
 
-      const rawJson = (response.text ?? '').trim();
-      const parsedJson: unknown = JSON.parse(rawJson);
-      const validated = AuditAIResponseSchema.safeParse(parsedJson);
-      if (!validated.success) {
-        res.status(502).json({
-          errorCode: 'INVALID_AI_SCHEMA',
-          message: 'Model response did not match the expected contract schema.',
+    for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt += 1) {
+      try {
+        const response = await ai.models.generateContent({
+          model: modelName,
+          contents: { parts },
+          config: {
+            systemInstruction: SYSTEM_INSTRUCTION,
+            responseMimeType: 'application/json',
+            responseSchema: GEMINI_RESPONSE_SCHEMA,
+          },
         });
+
+        const rawJson = (response.text ?? '').trim();
+        const parsedJson: unknown = JSON.parse(rawJson);
+        const validated = AuditAIResponseSchema.safeParse(parsedJson);
+        if (!validated.success) {
+          res.status(502).json({
+            errorCode: 'INVALID_AI_SCHEMA',
+            message: 'Model response did not match the expected contract schema.',
+            details: validated.error.message.slice(0, 400),
+          });
+          return;
+        }
+
+        const normalizedAudit: AuditAIResponse = {
+          ...validated.data,
+          inputSafety: {
+            ...validated.data.inputSafety,
+            photoProvided: Boolean(imageBase64),
+            piiTokensDetected:
+              validated.data.inputSafety.piiTokensDetected ||
+              /\[(?:EMAIL|PAN|AADHAAR|PHONE|UPI)_\d+\]/.test(maskedText),
+          },
+        };
+
+        memoryCache.set(cacheKey, {
+          expiresAt: Date.now() + CACHE_TTL_MS,
+          audit: normalizedAudit,
+          modelUsed: modelName,
+        });
+
+        const result: AuditApiResult = {
+          audit: normalizedAudit,
+          meta: {
+            mode: 'live',
+            latencyMs: Math.max(1, Date.now() - startMs),
+            cacheStatus: 'MISS',
+            modelUsed: modelName,
+          },
+        };
+
+        res.status(200).json(result);
         return;
+      } catch (error) {
+        lastError = error;
+        const status = getHttpStatusFromError(error);
+        console.error('[api/audit] Gemini request failed:', {
+          modelName,
+          attempt,
+          status,
+          message: error instanceof Error ? error.message : String(error),
+        });
+        if (isModelNotFoundError(error, status)) {
+          modelNotFound = true;
+          break;
+        }
+        const isRetryable = status === 429 || status === 503;
+        if (isRetryable && attempt < RETRY_DELAYS_MS.length) {
+          await sleep(RETRY_DELAYS_MS[attempt]);
+          continue;
+        }
+        break;
       }
+    }
 
-      const normalizedAudit: AuditAIResponse = {
-        ...validated.data,
-        inputSafety: {
-          ...validated.data.inputSafety,
-          photoProvided: Boolean(imageBase64),
-          piiTokensDetected:
-            validated.data.inputSafety.piiTokensDetected ||
-            /\[(?:EMAIL|PAN|AADHAAR|PHONE|UPI)_\d+\]/.test(maskedText),
-        },
-      };
-
-      memoryCache.set(cacheKey, {
-        expiresAt: Date.now() + CACHE_TTL_MS,
-        audit: normalizedAudit,
-      });
-
-      const result: AuditApiResult = {
-        audit: normalizedAudit,
-        meta: {
-          mode: 'live',
-          latencyMs: Math.max(1, Date.now() - startMs),
-          cacheStatus: 'MISS',
-          modelUsed: MODEL_NAME,
-        },
-      };
-
-      res.status(200).json(result);
-      return;
-    } catch (error) {
-      lastError = error;
-      const status = getHttpStatusFromError(error);
-      const isRetryable = status === 429 || status === 503;
-      if (isRetryable && attempt < RETRY_DELAYS_MS.length) {
-        await sleep(RETRY_DELAYS_MS[attempt]);
-        continue;
-      }
+    if (!modelNotFound) {
       break;
     }
   }
 
   const finalStatus = getHttpStatusFromError(lastError) ?? 502;
-  const errMsg = lastError instanceof Error ? lastError.message : String(lastError ?? '');
-  const isAuthOrKeyError =
+  const errMsg = lastError instanceof Error ? lastError.message : String(lastError ?? 'Unknown upstream error');
+  const isInvalidKeyError =
     errMsg.includes('API_KEY_INVALID') ||
     errMsg.includes('API key not valid') ||
+    errMsg.includes('API key expired') ||
     finalStatus === 401 ||
     finalStatus === 403;
 
   res.status(finalStatus === 429 ? 429 : 503).json({
-    errorCode: isAuthOrKeyError
+    errorCode: isInvalidKeyError
       ? 'MISSING_API_KEY'
       : finalStatus === 429
         ? 'RATE_LIMITED'
-        : 'UPSTREAM_ERROR',
-    message: isAuthOrKeyError
-      ? 'Live Gemini Key Missing — Demo Fallback Active.'
-      : 'Live contract audit is temporarily busy. Using local deterministic audit mode.',
+        : finalStatus === 404
+          ? 'MODEL_NOT_FOUND'
+          : 'UPSTREAM_ERROR',
+    message: isInvalidKeyError
+      ? 'Live Gemini Key Missing or Invalid — Demo Fallback Active.'
+      : finalStatus === 429
+        ? 'Gemini API is rate-limited right now. Using local deterministic audit mode.'
+        : 'Live Gemini audit failed on upstream request. Using local deterministic audit mode.',
+    details: errMsg.slice(0, 400),
+    upstreamStatus: finalStatus,
   });
 }

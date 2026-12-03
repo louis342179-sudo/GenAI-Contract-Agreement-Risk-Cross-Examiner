@@ -205,14 +205,9 @@ export function ExposureCenter({
 
       {/* Inline SVG Stacked Comparison Chart */}
       <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-xs font-semibold text-slate-800">
-            {isHi ? 'अधिकतम बनाम संशोधित रुपये जोखिम' : 'Worst-Case vs. Negotiated Rupee Exposure'}
-          </h3>
-          <span className="text-[11px] font-medium text-slate-700 bg-slate-100 border border-slate-200 rounded px-2 py-0.5 shrink-0">
-            {aiEstimateBadge}
-          </span>
-        </div>
+        <h3 className="text-xs font-semibold text-slate-800">
+          {isHi ? 'अधिकतम बनाम संशोधित रुपये जोखिम' : 'Worst-Case vs. Negotiated Rupee Exposure'}
+        </h3>
         <div className="border border-slate-200 rounded-lg p-3 bg-white overflow-hidden">
           <svg
             viewBox="0 0 360 128"

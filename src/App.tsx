@@ -57,29 +57,42 @@ export default function App() {
     cacheStatus: 'LOCAL',
     modelUsed: 'Deterministic Local Engine',
   });
-  const [isAuditing, setIsAuditing] = useState(false);
+  const [isAuditing, setIsAuditing] = useState(true);
   const [apiError, setApiError] = useState<string | null>(null);
   const [geminiKeyMissing, setGeminiKeyMissing] = useState(false);
   const [fallbackActive, setFallbackActive] = useState(false);
 
   const auditSeqRef = useRef(0);
+  const healthGeminiRef = useRef<boolean | null>(null);
 
   useEffect(() => {
     let active = true;
+
     fetch('/api/health')
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { geminiConfigured?: boolean } | null) => {
-        if (active && data && data.geminiConfigured === false) {
-          setGeminiKeyMissing(true);
-          setFallbackActive(true);
+        if (!active || !data) return;
+        if (typeof data.geminiConfigured === 'boolean') {
+          healthGeminiRef.current = data.geminiConfigured;
+          if (data.geminiConfigured === false) {
+            setGeminiKeyMissing(true);
+            setFallbackActive(true);
+          }
         }
       })
       .catch(() => {
         // Ignore network errors during static offline usage
       });
+
+    void executeAudit({
+      textToMask: INITIAL_PRESET.rawText,
+      preset: INITIAL_PRESET,
+    });
+
     return () => {
       active = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const maskingResult = useMemo(() => maskIndianPii(rawText), [rawText]);
@@ -166,25 +179,39 @@ export default function App() {
       }
 
       let isMissingKeyError = false;
-      let fallbackMessage = 'Live Gemini Key Missing — Demo Fallback Active.';
+      let fallbackMessage =
+        healthGeminiRef.current === true
+          ? 'Live Gemini audit failed. Using local deterministic audit mode.'
+          : 'Live Gemini audit unavailable. Using local deterministic audit mode.';
       if (fetchOutcome.status === 'fulfilled') {
         try {
           const errBody = (await fetchOutcome.value.json()) as {
             errorCode?: string;
             message?: string;
+            details?: string;
           };
           if (errBody.errorCode === 'MISSING_API_KEY') {
             isMissingKeyError = true;
-            fallbackMessage = 'Live Gemini Key Missing — Demo Fallback Active.';
+            fallbackMessage = errBody.message || 'Live Gemini Key Missing — Demo Fallback Active.';
           } else if (errBody.message) {
-            fallbackMessage = `${errBody.message} Demo Fallback Active.`;
+            fallbackMessage = errBody.details
+              ? `${errBody.message} (${errBody.details})`
+              : errBody.message;
           }
         } catch {
           // Ignore non-JSON error body
         }
+      } else if (fetchOutcome.status === 'rejected') {
+        const reasonMsg =
+          fetchOutcome.reason instanceof Error
+            ? fetchOutcome.reason.message
+            : String(fetchOutcome.reason ?? '');
+        if (reasonMsg) {
+          fallbackMessage = `Unable to reach /api/audit (${reasonMsg}). Using local deterministic audit mode.`;
+        }
       }
 
-      setGeminiKeyMissing((prev) => prev || isMissingKeyError);
+      setGeminiKeyMissing(isMissingKeyError || healthGeminiRef.current === false);
       setFallbackActive(true);
 
       const fallbackAudit =
@@ -207,6 +234,7 @@ export default function App() {
         latencyMs: Math.max(1, Math.round(performance.now() - clientStart)),
         cacheStatus: 'LOCAL',
         modelUsed: 'Deterministic Local Engine',
+        fallbackReason: fallbackMessage,
       });
       setApiError(fallbackMessage);
     } finally {
@@ -223,12 +251,6 @@ export default function App() {
     setParams(preset.fallbackAudit.aiEstimateParams);
     setSliders(preset.defaultSliders);
     setApiError(null);
-    setMeta({
-      mode: 'offline_fallback',
-      latencyMs: 1,
-      cacheStatus: 'LOCAL',
-      modelUsed: 'Deterministic Local Engine',
-    });
 
     void executeAudit({
       textToMask: preset.rawText,
@@ -296,11 +318,16 @@ export default function App() {
   };
 
   const isHi = language === 'hi';
-  const showWarningBanner = geminiKeyMissing || fallbackActive;
+  const showWarningBanner = !isAuditing && (geminiKeyMissing || fallbackActive);
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
-      <HeaderBar language={language} onLanguageChange={setLanguage} meta={meta} />
+      <HeaderBar
+        language={language}
+        onLanguageChange={setLanguage}
+        meta={meta}
+        isAuditing={isAuditing}
+      />
 
       {/* Explicit missing key / fallback warning banner */}
       {showWarningBanner && (
@@ -320,9 +347,10 @@ export default function App() {
                   ? isHi
                     ? 'लाइव जेमिनी कुंजी अनुपलब्ध — डेमो फ़ॉलबैक सक्रिय (Live Gemini Key Missing — Demo Fallback Active)।'
                     : 'Live Gemini Key Missing — Demo Fallback Active.'
-                  : isHi
-                    ? 'लाइव जेमिनी उपलब्ध नहीं — डेमो फ़ॉलबैक सक्रिय।'
-                    : 'Live Gemini Key Missing or Busy — Demo Fallback Active.'}
+                  : apiError ||
+                    (isHi
+                      ? 'लाइव जेमिनी ऑडिट अस्थायी रूप से अनुपलब्ध — स्थानीय मोड सक्रिय।'
+                      : 'Live Gemini audit unavailable — Demo Fallback Active.')}
               </strong>{' '}
               {isHi
                 ? 'नमूना अनुबंध, स्थानीय PII मास्किंग, रुपये का जोखिम गणित और कानूनी नियम स्थानीय रूप से चल रहे हैं।'

@@ -1,13 +1,14 @@
-import { ShieldCheck, WifiOff, Scale } from 'lucide-react';
+import { Loader2, ShieldCheck, WifiOff, Scale } from 'lucide-react';
 import type { AuditMeta, LanguageCode } from '../types/contract.ts';
 
 interface HeaderBarProps {
   language: LanguageCode;
   onLanguageChange: (lang: LanguageCode) => void;
   meta: AuditMeta;
+  isAuditing?: boolean;
 }
 
-export function HeaderBar({ language, onLanguageChange, meta }: HeaderBarProps) {
+export function HeaderBar({ language, onLanguageChange, meta, isAuditing = false }: HeaderBarProps) {
   const isLive = meta.mode === 'live';
   const isHi = language === 'hi';
 
@@ -35,7 +36,12 @@ export function HeaderBar({ language, onLanguageChange, meta }: HeaderBarProps) 
             className="flex items-center gap-2 text-xs font-medium text-slate-700"
             aria-live="polite"
           >
-            {isLive ? (
+            {isAuditing ? (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 border border-slate-200 text-slate-800 font-semibold">
+                <Loader2 className="w-4 h-4 animate-spin text-emerald-700 shrink-0" aria-hidden="true" />
+                <span>{isHi ? 'लाइव जेमिनी AI जांच जारी...' : 'Connecting Live Gemini AI...'}</span>
+              </span>
+            ) : isLive ? (
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-900 font-semibold">
                 <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
                 <span>{isHi ? 'लाइव जेमिनी AI (Live Gemini AI)' : 'Live Gemini AI'}</span>
@@ -50,7 +56,7 @@ export function HeaderBar({ language, onLanguageChange, meta }: HeaderBarProps) 
               ·
             </span>
             <span className="text-slate-600 font-mono tabular-nums">
-              {meta.latencyMs}ms · {meta.cacheStatus}
+              {isAuditing ? '...' : `${meta.latencyMs}ms · ${meta.cacheStatus}`}
             </span>
           </div>
 
