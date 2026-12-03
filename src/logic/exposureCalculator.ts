@@ -1,0 +1,236 @@
+import type {
+  ContractNumbers,
+  ContractType,
+  ExposureResult,
+  RiskBand,
+  ScoreBreakdownItem,
+  SliderTargets,
+} from '../types/contract.ts';
+
+function nonNeg(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.max(0, value);
+}
+
+export function sanitizeContractNumbers(raw: ContractNumbers): ContractNumbers {
+  return {
+    monthlyAmountINR: nonNeg(raw.monthlyAmountINR),
+    depositMonths: nonNeg(raw.depositMonths),
+    lockInMonths: nonNeg(raw.lockInMonths),
+    leaseTermMonths: nonNeg(raw.leaseTermMonths),
+    noticeDays: nonNeg(raw.noticeDays),
+    bondPenaltyINR: nonNeg(raw.bondPenaltyINR),
+    arbitraryDeductionINR: nonNeg(raw.arbitraryDeductionINR),
+    hasPostExitNonCompete: Boolean(raw.hasPostExitNonCompete),
+    hasWageWithholding: Boolean(raw.hasWageWithholding),
+    isRegistered: Boolean(raw.isRegistered),
+  };
+}
+
+export function calculateExposureAndRisk(
+  contractType: ContractType,
+  rawNumbers: ContractNumbers,
+  rawSliders: SliderTargets
+): ExposureResult {
+  const n = sanitizeContractNumbers(rawNumbers);
+  const simulatedExitMonth = nonNeg(rawSliders.simulatedExitMonth);
+  const targetDepositMonths = nonNeg(rawSliders.targetDepositMonths);
+  const targetBondCapINR = nonNeg(rawSliders.targetBondCapINR);
+  const targetLockInMonths = nonNeg(rawSliders.targetLockInMonths);
+  const targetNoticeDays = nonNeg(rawSliders.targetNoticeDays);
+  const waiveWageWithholding = Boolean(rawSliders.waiveWageWithholding);
+
+  // Worst-case deterministic formulas
+  const upfrontLockupINR = Math.round(n.monthlyAmountINR * n.depositMonths);
+  const remainingLockInMonths = Math.max(0, n.lockInMonths - simulatedExitMonth);
+  const lockInExposureINR = Math.round(remainingLockInMonths * n.monthlyAmountINR);
+  const noticeShortfallINR = Math.round((n.monthlyAmountINR / 30) * n.noticeDays);
+  const bondAndWithholdingINR = Math.round(
+    n.bondPenaltyINR +
+      n.arbitraryDeductionINR +
+      (n.hasWageWithholding ? n.monthlyAmountINR : 0)
+  );
+  const worstCaseExposureINR =
+    upfrontLockupINR + lockInExposureINR + noticeShortfallINR + bondAndWithholdingINR;
+
+  // Negotiated What-If scenario
+  const negotiatedDepositINR = Math.round(n.monthlyAmountINR * targetDepositMonths);
+  const negotiatedLockInINR = Math.round(
+    Math.max(0, targetLockInMonths - simulatedExitMonth) * n.monthlyAmountINR
+  );
+  const negotiatedNoticeINR = Math.round((n.monthlyAmountINR / 30) * targetNoticeDays);
+  const negotiatedBondINR = Math.round(
+    targetBondCapINR + (waiveWageWithholding ? 0 : n.hasWageWithholding ? n.monthlyAmountINR : 0)
+  );
+  const negotiatedExposureINR =
+    negotiatedDepositINR + negotiatedLockInINR + negotiatedNoticeINR + negotiatedBondINR;
+  const potentialSavingsINR = Math.max(0, worstCaseExposureINR - negotiatedExposureINR);
+
+  const worstDepositLockINR = upfrontLockupINR + lockInExposureINR;
+  const worstBondDeductINR = Math.round(n.bondPenaltyINR + n.arbitraryDeductionINR);
+  const worstNoticeWithheldINR =
+    noticeShortfallINR + (n.hasWageWithholding ? Math.round(n.monthlyAmountINR) : 0);
+
+  const negDepositLockINR = negotiatedDepositINR + negotiatedLockInINR;
+  const negBondDeductINR = Math.round(targetBondCapINR);
+  const negNoticeWithheldINR =
+    negotiatedNoticeINR +
+    (waiveWageWithholding ? 0 : n.hasWageWithholding ? Math.round(n.monthlyAmountINR) : 0);
+
+  // Deterministic Risk Score (0-100)
+  let score = 0;
+  const scoreBreakdown: ScoreBreakdownItem[] = [];
+
+  if (contractType === 'rental_lease' && n.depositMonths > 2) {
+    score += 25;
+    scoreBreakdown.push({
+      label: 'Excess Security Deposit',
+      points: 25,
+      reason: `Deposit of ${n.depositMonths} months exceeds 2-month residential benchmark`,
+    });
+    if (n.depositMonths >= 6) {
+      score += 10;
+      scoreBreakdown.push({
+        label: 'Severe Deposit Lock-Up',
+        points: 10,
+        reason: `Deposit is ${n.depositMonths} months (>= 6 months)`,
+      });
+    }
+  }
+
+  if (n.lockInMonths >= 6) {
+    score += 15;
+    scoreBreakdown.push({
+      label: 'Extended Lock-In Period',
+      points: 15,
+      reason: `${n.lockInMonths}-month lock-in restricts early exit`,
+    });
+  }
+
+  if (contractType === 'rental_lease' && n.leaseTermMonths > 12 && !n.isRegistered) {
+    score += 15;
+    scoreBreakdown.push({
+      label: 'Unregistered Long Lease',
+      points: 15,
+      reason: `Lease term (${n.leaseTermMonths} months) exceeds 12 months without registration`,
+    });
+  }
+
+  if (n.bondPenaltyINR > 0) {
+    score += 20;
+    scoreBreakdown.push({
+      label: 'Employment / Exit Bond Penalty',
+      points: 20,
+      reason: `Fixed exit penalty of ₹${Math.round(n.bondPenaltyINR).toLocaleString('en-IN')}`,
+    });
+    if (n.bondPenaltyINR >= 100000) {
+      score += 10;
+      scoreBreakdown.push({
+        label: 'High Bond Threshold',
+        points: 10,
+        reason: 'Bond penalty is ₹1,00,000 or higher',
+      });
+    }
+  }
+
+  if (n.hasPostExitNonCompete) {
+    score += 20;
+    scoreBreakdown.push({
+      label: 'Post-Exit Non-Compete Restraint',
+      points: 20,
+      reason: 'Restricts livelihood or employment after contract ends',
+    });
+  }
+
+  if (n.hasWageWithholding) {
+    score += 20;
+    scoreBreakdown.push({
+      label: 'Salary / Stipend Withholding',
+      points: 20,
+      reason: 'Permits freezing or forfeiting earned pay on exit',
+    });
+  }
+
+  if (n.arbitraryDeductionINR > 0) {
+    score += 10;
+    scoreBreakdown.push({
+      label: 'Flat Arbitrary Deduction',
+      points: 10,
+      reason: `Unconditional deduction of ₹${Math.round(n.arbitraryDeductionINR).toLocaleString('en-IN')}`,
+    });
+  }
+
+  if (n.noticeDays > 30) {
+    score += 10;
+    scoreBreakdown.push({
+      label: 'Extended Notice Period',
+      points: 10,
+      reason: `${n.noticeDays}-day notice exceeds standard 30-day window`,
+    });
+  }
+
+  const riskScore = Math.min(100, score);
+  const isHighRiskAlert = riskScore >= 85;
+  const riskBand: RiskBand =
+    riskScore >= 85
+      ? 'CRITICAL'
+      : riskScore >= 50
+        ? 'HIGH'
+        : riskScore >= 25
+          ? 'MODERATE'
+          : 'LOW';
+
+  return {
+    upfrontLockupINR,
+    remainingLockInMonths,
+    lockInExposureINR,
+    noticeShortfallINR,
+    bondAndWithholdingINR,
+    worstCaseExposureINR,
+    negotiatedDepositINR,
+    negotiatedLockInINR,
+    negotiatedNoticeINR,
+    negotiatedBondINR,
+    negotiatedExposureINR,
+    potentialSavingsINR,
+    worstDepositLockINR,
+    worstBondDeductINR,
+    worstNoticeWithheldINR,
+    negDepositLockINR,
+    negBondDeductINR,
+    negNoticeWithheldINR,
+    riskScore,
+    isHighRiskAlert,
+    riskBand,
+    scoreBreakdown,
+  };
+}
+
+export function formatINR(amount: number): string {
+  const safe = Number.isFinite(amount) ? Math.round(amount) : 0;
+  return `₹${safe.toLocaleString('en-IN')}`;
+}
+
+export function getDefaultSlidersForContract(
+  contractType: ContractType,
+  params: ContractNumbers
+): SliderTargets {
+  if (contractType === 'rental_lease') {
+    return {
+      simulatedExitMonth: 3,
+      targetDepositMonths: Math.min(2, params.depositMonths),
+      targetBondCapINR: 0,
+      targetLockInMonths: Math.min(3, params.lockInMonths),
+      targetNoticeDays: Math.min(30, params.noticeDays),
+      waiveWageWithholding: true,
+    };
+  }
+  return {
+    simulatedExitMonth: 3,
+    targetDepositMonths: 0,
+    targetBondCapINR: params.bondPenaltyINR > 0 ? Math.min(15000, params.bondPenaltyINR) : 0,
+    targetLockInMonths: Math.min(3, params.lockInMonths),
+    targetNoticeDays: Math.min(30, params.noticeDays),
+    waiveWageWithholding: true,
+  };
+}

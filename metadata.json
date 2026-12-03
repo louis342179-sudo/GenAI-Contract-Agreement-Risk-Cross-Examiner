@@ -1,0 +1,6 @@
+{
+  "name": "ClauseShield India",
+  "description": "Contract cross-examiner for Indian leases, internships, and employment bonds with local PII masking, worst-case rupee exposure math, statutory context, and bilingual EN/HI counter-proposals.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
